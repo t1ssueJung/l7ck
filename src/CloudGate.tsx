@@ -91,11 +91,11 @@ function CloudGate() {
     finally { setBusy(false) }
   }
   const signOut = async () => {
+    await saveChain.current
     if (session && data && JSON.stringify(data) !== savedRef.current) {
       const { error } = await client.from('classrooms').upsert({ user_id: session.user.id, data, updated_at: new Date().toISOString() }, { onConflict: 'user_id' })
       if (error) { setLoadError(`로그아웃 전 저장하지 못했어요: ${readableError(error.message)}`); return }
     }
-    await saveChain.current
     const { error } = await client.auth.signOut()
     if (error) { setLoadError(readableError(error.message)); return }
     setData(null); setMigration(null); setMode('signin'); setMessage('')
