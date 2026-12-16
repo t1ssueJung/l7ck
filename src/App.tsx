@@ -1,24 +1,34 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, Check, ChevronDown, CircleHelp, ClipboardList, Crown, Download, FileSpreadsheet, Gift, History, LockKeyhole, Menu, Plus, RotateCcw, Settings2, ShieldCheck, Shuffle, Sparkles, Star, Trash2, Trophy, UploadCloud, Users, WandSparkles, X } from 'lucide-react'
 import * as XLSX from 'xlsx'
+import GameStage from './GameStage'
 
 type Student = { id: string; number: string; name: string; gender: string; group: number }
-type Method = 'claw' | 'race' | 'ticket' | 'ladder'
-type Target = 'name' | 'number' | 'group' | 'custom'
-type Pick = { id: string; label: string; detail?: string; key: string }
+export type Method = 'gacha' | 'gacha2d' | 'ticket' | 'ladder' | 'garapon' | 'running' | 'teams' | 'claw' | 'race'
+type Target = 'group' | 'inputNumber' | 'custom' | 'all' | 'girls' | 'boys' | 'name' | 'number'
+export type Pick = { id: string; label: string; detail?: string; key: string }
+export type TeamResult = { name: string; members: string[] }
 type Result = { label: string; detail?: string; method: Method; target: Target; at: string }
-type Saved = { students: Student[]; groupNames: string[]; custom: string; counts: Record<string, number>; history: Result[]; recent: Record<string, string[]> }
+type Saved = { students: Student[]; groupNames: string[]; custom: string; numberStart: number; numberEnd: number; numberDrawCount: number; customDrawCount: number; studentDrawCount: number; groupDrawCount: number; counts: Record<string, number>; history: Result[]; recent: Record<string, string[]>; teams?: TeamResult[] }
 
 const STORAGE = 'lucky-classroom-v1'
 const AUTH = 'lucky-classroom-password-v1'
 const METHOD: Record<Method, { name: string; sub: string; icon: string; color: string }> = {
+  gacha: { name: '가챠 뽑기', sub: '캡슐을 톡! 열어 봐요', icon: '🔮', color: 'peach' },
+  gacha2d: { name: '또 다른 가챠', sub: '손잡이를 쭉 당겨요', icon: '🕹️', color: 'purple' },
+  garapon: { name: '추첨기', sub: '빙글빙글 손잡이를 돌려요', icon: '🟡', color: 'yellow' },
+  running: { name: '달리기', sub: '친구들이 결승선으로 달려요', icon: '🏃', color: 'blue' },
+  teams: { name: '팀 배정', sub: '친구들을 모둠에 나눠요', icon: '🤖', color: 'mint' },
   claw: { name: '인형 뽑기', sub: '어떤 친구를 집어 올릴까?', icon: '🧸', color: 'peach' },
   race: { name: '카레이싱', sub: '결승선을 먼저 통과해요!', icon: '🏎️', color: 'blue' },
-  ticket: { name: '제비뽑기', sub: '두근두근 종이를 펼쳐요', icon: '🎟️', color: 'yellow' },
-  ladder: { name: '사다리타기', sub: '선을 따라 결과를 찾아요', icon: '🪜', color: 'purple' },
+  ticket: { name: '제비뽑기 통', sub: '흔들고 제비를 쏙 뽑아요', icon: '🎟️', color: 'yellow' },
+  ladder: { name: '사다리타기', sub: '선을 따라 당첨을 찾아요', icon: '🪜', color: 'purple' },
 }
-const TARGET: Record<Target, string> = { name: '이름', number: '번호', group: '모둠', custom: '직접 입력' }
-const defaultSaved: Saved = { students: [], groupNames: ['햇살 모둠', '구름 모둠', '별빛 모둠', '무지개 모둠'], custom: '', counts: {}, history: [], recent: {} }
+const METHOD_ORDER: Method[] = ['gacha', 'gacha2d', 'ticket', 'ladder', 'garapon', 'running', 'teams']
+const TARGET: Record<Target, string> = { group: '모둠 선출', inputNumber: '발표 도우미', custom: '직접 입력 선출', all: '남·여 전체 랜덤 선출', girls: '여학생만 선출', boys: '남학생만 선출', name: '이름', number: '번호' }
+const TARGET_ORDER: Target[] = ['group', 'inputNumber', 'custom', 'all', 'girls', 'boys']
+const TARGET_ICON: Record<Target, string> = { group: '👥', inputNumber: '🔢', custom: '✍️', all: '🧑‍🤝‍🧑', girls: '👧', boys: '👦', name: '👤', number: '🔢' }
+const defaultSaved: Saved = { students: [], groupNames: ['햇살 모둠', '구름 모둠', '별빛 모둠', '무지개 모둠'], custom: '', numberStart: 1, numberEnd: 30, numberDrawCount: 1, customDrawCount: 1, studentDrawCount: 1, groupDrawCount: 1, counts: {}, history: [], recent: {}, teams: [] }
 const readSaved = (): Saved => { try { return { ...defaultSaved, ...JSON.parse(localStorage.getItem(STORAGE) || '{}') } } catch { return defaultSaved } }
 const uid = () => crypto.randomUUID()
 const randomIndex = (length: number) => { const bytes = new Uint32Array(1); crypto.getRandomValues(bytes); return bytes[0] % length }
@@ -56,8 +66,8 @@ function parseRoster(rows: unknown[][], groupCount: number): Student[] {
 }
 function App() {
   const [data, setData] = useState<Saved>(readSaved)
-  const [method, setMethod] = useState<Method>('claw')
-  const [target, setTarget] = useState<Target>('name')
+  const [method, setMethod] = useState<Method>('gacha')
+  const [target, setTarget] = useState<Target>('all')
   const [section, setSection] = useState<'draw' | 'settings'>('draw')
   const [authorized, setAuthorized] = useState(sessionStorage.getItem('lucky-teacher') === 'yes')
   const [loginOpen, setLoginOpen] = useState(false)
@@ -68,6 +78,8 @@ function App() {
   const [notice, setNotice] = useState('')
   const [isDrawing, setIsDrawing] = useState(false)
   const [winner, setWinner] = useState<Pick | null>(null)
+  const [pending, setPending] = useState<Pick | null>(null)
+  const [winners, setWinners] = useState<Pick[]>([])
   const [sideOpen, setSideOpen] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
   const timerRef = useRef<number | undefined>(undefined)
@@ -75,11 +87,17 @@ function App() {
   useEffect(() => () => window.clearTimeout(timerRef.current), [])
   const update = (part: Partial<Saved>) => setData(current => ({ ...current, ...part }))
   const picks = useMemo<Pick[]>(() => {
-    if (target === 'custom') return [...new Set(data.custom.split(/[\n,]+/).map(x => x.trim()).filter(Boolean))].map((label, i) => ({ id: String(i), label, key: label }))
-    if (target === 'group') return data.groupNames.map((label, i) => ({ id: String(i), label: label.trim() || `${i + 1}모둠`, detail: `${data.students.filter(x => x.group === i).length}명`, key: String(i) })).filter(x => Number(x.detail?.replace('명', '')) > 0)
-    return data.students.filter(s => s.number.trim() && s.name.trim()).map(s => ({ id: s.id, label: target === 'number' ? `${s.number}번` : s.name, detail: target === 'number' ? s.name : `${s.number}번`, key: s.id }))
-  }, [target, data.students, data.groupNames, data.custom])
-  const needSetup = target === 'custom' ? '직접 뽑을 내용을 입력해 주세요.' : '교사용 설정에서 학생 명부를 등록해 주세요.'
+    if (target === 'custom') return [...new Set(data.custom.split(/\n/).map(x => x.trim()).filter(Boolean))].map((label, i) => ({ id: String(i), label, key: label }))
+    if (target === 'inputNumber') {
+      const start = Math.max(1, Math.floor(Number(data.numberStart) || 1))
+      const end = Math.min(999, Math.floor(Number(data.numberEnd) || 0))
+      return Array.from({ length: Math.max(0, end - start + 1) }, (_, i) => ({ id: String(start + i), label: `${start + i}번`, key: String(start + i) }))
+    }
+    if (target === 'group') return data.groupNames.map((label, i) => ({ id: String(i), label: label.trim() || `${i + 1}모둠`, detail: `${data.students.filter(x => x.group === i).length}명`, key: String(i) }))
+    return data.students.filter(s => s.number.trim() && s.name.trim() && (target !== 'girls' || /^(여|여자|여학생|f|female)$/i.test(s.gender.trim())) && (target !== 'boys' || /^(남|남자|남학생|m|male)$/i.test(s.gender.trim()))).map(s => ({ id: s.id, label: target === 'number' ? `${s.number}번` : s.name, detail: target === 'number' ? s.name : `${s.number}번`, key: s.id }))
+  }, [target, data.students, data.groupNames, data.custom, data.numberStart, data.numberEnd])
+  const needSetup = target === 'custom' ? '한 줄에 하나씩 항목을 입력해 주세요.' : target === 'inputNumber' ? '시작 번호와 마지막 번호를 확인해 주세요.' : target === 'girls' || target === 'boys' ? '교사용 설정에서 학생 명부와 성별을 등록해 주세요.' : '교사용 설정에서 학생 명부를 등록해 주세요.'
+  const drawCount = Math.min(picks.length, Math.max(1, Number(target === 'group' ? data.groupDrawCount : target === 'inputNumber' ? data.numberDrawCount : target === 'custom' ? data.customDrawCount : data.studentDrawCount) || 1))
   const selectTeacher = () => { setSideOpen(false); if (authorized) setSection('settings'); else { setLoginOpen(true); setLoginError('') } }
   const login = async (event: React.FormEvent) => {
     event.preventDefault()
@@ -102,7 +120,7 @@ function App() {
       const workbook = XLSX.read(await file.arrayBuffer(), { type: 'array' })
       const sheet = workbook.Sheets[workbook.SheetNames[0]]
       const students = parseRoster(XLSX.utils.sheet_to_json<unknown[]>(sheet, { header: 1, defval: '' }), data.groupNames.length)
-      update({ students, counts: {}, history: [], recent: {} }); setNotice(`${students.length}명의 학생을 불러왔어요.`)
+      update({ students, counts: {}, history: [], recent: {}, teams: [] }); setNotice(`${students.length}명의 학생을 불러왔어요.`)
     } catch (error) { setNotice(error instanceof Error ? error.message : '파일을 읽지 못했어요.') }
     if (fileRef.current) fileRef.current.value = ''
   }
@@ -110,32 +128,84 @@ function App() {
     const sheet = XLSX.utils.aoa_to_sheet([['번호', '이름', '성별', '모둠'], [1, '김하늘', '여', 1], [2, '이도윤', '남', 2]])
     const book = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(book, sheet, '학생명부'); XLSX.writeFile(book, '학생명부_양식.xlsx')
   }
+  const changeMethod = (next: Method) => { window.clearTimeout(timerRef.current); setIsDrawing(false); setWinner(null); setWinners([]); setPending(null); setMethod(next) }
+  const changeTarget = (next: Target) => { window.clearTimeout(timerRef.current); setIsDrawing(false); setWinner(null); setWinners([]); setPending(null); setTarget(next); if (method === 'teams') update({ teams: [] }) }
   const startDraw = () => {
     if (isDrawing || !picks.length) return
+    if (method === 'teams' && target !== 'group') {
+      const shuffled = [...picks]
+      for (let i = shuffled.length - 1; i > 0; i--) { const j = randomIndex(i + 1); [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]] }
+      shuffled.sort((a, b) => (data.counts[`${target}:${a.key}`] || 0) - (data.counts[`${target}:${b.key}`] || 0))
+      shuffled.splice(drawCount)
+      const teams: TeamResult[] = data.groupNames.map(name => ({ name, members: [] }))
+      const assigned = new Map<string, number>()
+      const nextCounts = { ...data.counts }
+      shuffled.forEach(pick => { nextCounts[`${target}:${pick.key}`] = (nextCounts[`${target}:${pick.key}`] || 0) + 1 })
+      const extraOrder = teams.map((_, i) => i)
+      for (let i = extraOrder.length - 1; i > 0; i--) { const j = randomIndex(i + 1); [extraOrder[i], extraOrder[j]] = [extraOrder[j], extraOrder[i]] }
+      const remaining = teams.map((_, i) => Math.floor(shuffled.length / teams.length) + (extraOrder.slice(0, shuffled.length % teams.length).includes(i) ? 1 : 0))
+      shuffled.forEach(pick => {
+        const possible = remaining.map((seats, group) => ({ seats, group, count: nextCounts[`team:${target}:${pick.key}:${group}`] || 0 })).filter(item => item.seats > 0)
+        const least = Math.min(...possible.map(item => item.count))
+        const choices = possible.filter(item => item.count === least)
+        const group = choices[randomIndex(choices.length)].group
+        remaining[group]--
+        nextCounts[`team:${target}:${pick.key}:${group}`] = (nextCounts[`team:${target}:${pick.key}:${group}`] || 0) + 1
+        teams[group].members.push(pick.label); assigned.set(pick.id, group)
+      })
+      setWinner(null); setPending(null); setIsDrawing(true)
+      timerRef.current = window.setTimeout(() => {
+        setData(current => ({ ...current, teams, counts: nextCounts,
+          students: target === 'custom' ? current.students : current.students.map(student => ({ ...student, group: assigned.get(student.id) ?? student.group })),
+          history: [{ label: `${shuffled.length}명 팀 배정`, detail: `${teams.length}개 모둠`, method, target, at: new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' }) }, ...current.history].slice(0, 30),
+        }))
+        setIsDrawing(false)
+      }, 2400)
+      return
+    }
     const scope = target
-    const counts = data.counts
-    const min = Math.min(...picks.map(pick => counts[`${scope}:${pick.key}`] || 0))
-    let candidates = picks.filter(pick => (counts[`${scope}:${pick.key}`] || 0) === min)
-    const last = data.recent[scope] || []
-    const fresh = candidates.filter(pick => !last.includes(pick.key))
-    if (fresh.length) candidates = fresh
-    const selected = candidates[randomIndex(candidates.length)]
-    setWinner(null); setIsDrawing(true)
+    const counts = { ...data.counts }
+    const selected: Pick[] = []
+    const remaining = [...picks]
+    for (let i = 0; i < drawCount; i++) {
+      const min = Math.min(...remaining.map(pick => counts[`${scope}:${pick.key}`] || 0))
+      let candidates = remaining.filter(pick => (counts[`${scope}:${pick.key}`] || 0) === min)
+      const recent = data.recent[scope] || []
+      const fresh = candidates.filter(pick => !recent.includes(pick.key))
+      if (fresh.length) candidates = fresh
+      const picked = candidates[randomIndex(candidates.length)]
+      selected.push(picked)
+      remaining.splice(remaining.findIndex(pick => pick.key === picked.key), 1)
+      counts[`${scope}:${picked.key}`] = (counts[`${scope}:${picked.key}`] || 0) + 1
+    }
+    setWinner(null); setWinners([]); setPending(selected[0]); setIsDrawing(true)
     timerRef.current = window.setTimeout(() => {
-      setWinner(selected); setIsDrawing(false)
+      setWinner(selected[0]); setWinners(selected); setPending(null); setIsDrawing(false)
       setData(current => ({ ...current,
-        counts: { ...current.counts, [`${scope}:${selected.key}`]: (current.counts[`${scope}:${selected.key}`] || 0) + 1 },
-        recent: { ...current.recent, [scope]: [...(current.recent[scope] || []), selected.key].slice(-Math.max(1, Math.floor(picks.length / 3))) },
-        history: [{ label: selected.label, detail: selected.detail, method, target, at: new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' }) }, ...current.history].slice(0, 30),
+        counts,
+        recent: { ...current.recent, [scope]: [...(current.recent[scope] || []), ...selected.map(pick => pick.key)].slice(-Math.max(1, Math.floor(picks.length / 3))) },
+        history: [{ label: selected.map(pick => pick.label).join(' · '), detail: selected.length > 1 ? `${selected.length}개 선출` : selected[0].detail, method, target, at: new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' }) }, ...current.history].slice(0, 30),
       }))
-    }, method === 'race' ? 2300 : 1700)
+    }, method === 'running' ? 3000 : method === 'ladder' ? 2500 : 1900)
   }
+  useEffect(() => {
+    if (section !== 'draw') return
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.code !== 'Space' || event.repeat) return
+      const focused = event.target
+      if (focused instanceof HTMLElement && (focused.closest('button,input,textarea,select') || focused.isContentEditable)) return
+      event.preventDefault()
+      startDraw()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [section, isDrawing, picks, method, target, data])
   const removeStudent = (id: string) => update({ students: data.students.filter(x => x.id !== id) })
   const setStudent = (id: string, field: keyof Student, value: string | number) => update({ students: data.students.map(x => x.id === id ? { ...x, [field]: value } : x) })
   const setGroupCount = (value: number) => {
     const count = Math.max(1, Math.min(12, value))
     const names = Array.from({ length: count }, (_, i) => data.groupNames[i] || `${i + 1}모둠`)
-    update({ groupNames: names, students: data.students.map((x, i) => ({ ...x, group: x.group < count ? x.group : i % count })) })
+    update({ groupNames: names, teams: [], students: data.students.map((x, i) => ({ ...x, group: x.group < count ? x.group : i % count })) })
   }
   const methodInfo = METHOD[method]
   return <div className="app-shell">
@@ -153,21 +223,22 @@ function App() {
       {section === 'draw' ? <div className="content">
         <section className="hero"><div className="hero-copy"><div className="hero-tag"><Sparkles size={14}/> 오늘의 행운 주인공은?</div><h1>두근두근,<br/><em>누가 뽑힐까요?</em></h1><p>재미있는 방법을 고르고, 시작 버튼을 눌러 보세요!</p></div><div className="hero-art" aria-hidden="true"><span className="hero-star one">✦</span><span className="hero-star two">✳</span><span className="hero-star three">✦</span><div className="hero-cloud cloud-a"/><div className="hero-cloud cloud-b"/><div className="hero-mascot"><div className="mascot-ear left"/><div className="mascot-ear right"/><div className="mascot-face"><i/><i/><b>ᴗ</b></div></div><div className="hero-ball">?</div></div></section>
         <div className="section-heading"><div><span className="eyebrow">STEP 01</span><h2>어떤 방법으로 뽑을까요?</h2></div><span className="heading-hint">마음에 드는 놀이를 선택해요 <ArrowRight size={15}/></span></div>
-        <div className="method-grid">{(Object.keys(METHOD) as Method[]).map(key => <button key={key} className={`method-card ${METHOD[key].color} ${method === key ? 'selected' : ''}`} onClick={() => { setMethod(key); setWinner(null) }}><span className="method-icon">{METHOD[key].icon}</span><strong>{METHOD[key].name}</strong><small>{METHOD[key].sub}</small><span className="method-check">{method === key ? <Check size={14} strokeWidth={3}/> : <ArrowRight size={15}/>}</span></button>)}</div>
-        <div className="section-heading target-heading"><div><span className="eyebrow">STEP 02</span><h2>무엇을 뽑을까요?</h2></div></div>
-        <div className="target-row">{(Object.keys(TARGET) as Target[]).map(key => <button key={key} className={`target-chip ${target === key ? 'selected' : ''}`} onClick={() => { setTarget(key); setWinner(null) }}>{key === 'name' ? '👦' : key === 'number' ? '🔢' : key === 'group' ? '👫' : '✏️'} <span>{TARGET[key]} 뽑기</span></button>)}</div>
+        <div className="method-grid">{METHOD_ORDER.map(key => <button key={key} className={`method-card ${METHOD[key].color} ${method === key ? 'selected' : ''}`} onClick={() => changeMethod(key)}><span className="method-icon">{METHOD[key].icon}</span><strong>{METHOD[key].name}</strong><small>{METHOD[key].sub}</small><span className="method-check">{method === key ? <Check size={14} strokeWidth={3}/> : <ArrowRight size={15}/>}</span></button>)}</div>
+        <div className="section-heading target-heading"><div><span className="eyebrow">STEP 02</span><h2>어떻게 선출할까요?</h2></div></div>
+        <div className="target-row">{TARGET_ORDER.map(key => <button key={key} className={`target-chip ${target === key ? 'selected' : ''}`} onClick={() => changeTarget(key)}><span className="target-icon" aria-hidden="true">{TARGET_ICON[key]}</span><span>{TARGET[key]}</span></button>)}</div>
         <div className="bottom-grid"><section className="play-card"><div className="play-header"><div><span className="play-kicker"><span className="live-dot"/> 준비 완료</span><h2>{methodInfo.icon} {methodInfo.name} <span>× {TARGET[target]}</span></h2></div><span className="players-count"><Users size={16}/>{picks.length}개 항목</span></div>
-          {target === 'custom' && <div className="custom-entry"><label htmlFor="custom-items">뽑을 내용을 적어주세요</label><textarea id="custom-items" value={data.custom} onChange={e => update({ custom: e.target.value })} placeholder={'예: 청소 당번, 칠판 지우기, 발표 순서\n쉼표나 줄바꿈으로 구분해요'} /><small>쉼표 또는 줄바꿈으로 구분해 주세요.</small></div>}
-          <div className={`stage ${method} ${isDrawing ? 'drawing' : ''} ${winner ? 'finished' : ''}`}>
-            {method === 'claw' && <div className="claw-scene"><div className="claw-hook"><span/></div><div className="toy-row"><span>🐻</span><span>🐰</span><span>🐼</span><span>🐱</span><span>🐸</span></div><div className="machine-base"/></div>}
-            {method === 'race' && <div className="race-scene">{['🚙','🏎️','🚕'].map((car, i) => <div className="race-lane" key={i}><span className="race-car">{car}</span><span className="finish-line">▥</span></div>)}</div>}
-            {method === 'ticket' && <div className="ticket-scene"><span>✦</span><div className="ticket ticket-one">?</div><div className="ticket ticket-two">?</div><div className="ticket ticket-three">?</div><span>✦</span></div>}
-            {method === 'ladder' && <div className="ladder-scene"><div className="ladder-top">●　●　●　●</div><div className="ladder-bars"><i/><i/><i/><i/></div><div className="ladder-bottom">★　★　★　★</div></div>}
-            {!picks.length && <div className="empty-overlay"><div>📋</div><strong>뽑을 항목이 아직 없어요</strong><p>{needSetup}</p>{target !== 'custom' && <button onClick={selectTeacher}>명부 등록하기 <ArrowRight size={14}/></button>}</div>}
-            {winner && <div className="winner-overlay"><span className="winner-confetti">✦ ✧ ✦</span><small>축하해요! 뽑힌 주인공은</small><strong>{winner.label}</strong>{winner.detail && <span>{winner.detail}</span>}</div>}
+          <div className="draw-options">
+            {target === 'group' && <label>모둠 수<input type="number" min="1" max="12" value={data.groupNames.length} disabled={isDrawing} onChange={e => { setGroupCount(Number(e.target.value)); setWinner(null); setWinners([]) }}/></label>}
+            {target === 'inputNumber' && <><label>시작 번호<input id="number-start" type="number" min="1" max="999" value={data.numberStart} disabled={isDrawing} onChange={e => { update({ numberStart: Math.max(1, Math.min(999, Number(e.target.value) || 1)) }); setWinner(null); setWinners([]) }}/></label><label>마지막 번호<input type="number" min="1" max="999" value={data.numberEnd} disabled={isDrawing} onChange={e => { update({ numberEnd: Math.max(1, Math.min(999, Number(e.target.value) || 1)) }); setWinner(null); setWinners([]) }}/></label></>}
+            <label>한 번에 뽑을 {target === 'group' ? '모둠' : target === 'inputNumber' ? '번호' : target === 'custom' ? '항목' : '학생'} 수<input type="number" min="1" max={Math.max(1, picks.length)} value={target === 'group' ? data.groupDrawCount : target === 'inputNumber' ? data.numberDrawCount : target === 'custom' ? data.customDrawCount : data.studentDrawCount} disabled={isDrawing} onChange={e => { const value = Math.max(1, Math.min(Math.max(1, picks.length), Number(e.target.value) || 1)); update(target === 'group' ? { groupDrawCount: value } : target === 'inputNumber' ? { numberDrawCount: value } : target === 'custom' ? { customDrawCount: value } : { studentDrawCount: value }); setWinner(null); setWinners([]) }}/></label>
           </div>
-          <div className="play-footer"><p><CircleHelp size={16}/> 적게 뽑힌 항목을 먼저 골라 골고루 나오게 해요.</p><button className="draw-button" disabled={!picks.length || isDrawing} onClick={startDraw}>{isDrawing ? '뽑는 중...' : winner ? '다시 뽑기' : '뽑기 시작!'} <Sparkles size={18}/></button></div>
-        </section><aside className="history-card"><div className="history-head"><div><span className="history-icon"><History size={20}/></span><h3>최근 뽑기</h3></div><button title="기록 지우기" aria-label="기록 지우기" onClick={() => update({ history: [] })}><RotateCcw size={17}/></button></div>{data.history.length ? <div className="history-list">{data.history.slice(0, 7).map((item, i) => <div className="history-item" key={`${i}-${item.at}`}><span className="history-avatar">{METHOD[item.method].icon}</span><div><strong>{item.label}</strong><small>{METHOD[item.method].name} · {TARGET[item.target]} 뽑기</small></div><time>{item.at}</time></div>)}</div> : <div className="history-empty"><span>🎈</span><strong>아직 뽑기 기록이 없어요</strong><p>첫 번째 주인공을 뽑아 볼까요?</p></div>}<div className="history-foot"><Trophy size={17}/> 모두에게 공평한 즐거움!</div></aside></div>
+          {target === 'inputNumber' && data.numberStart > data.numberEnd && <p className="draw-warning">마지막 번호는 시작 번호 이상이어야 해요.</p>}
+          {target === 'custom' && <div className="custom-entry"><label htmlFor="custom-items">뽑을 내용을 적어주세요</label><textarea id="custom-items" value={data.custom} onChange={e => { update({ custom: e.target.value }); setWinner(null); setWinners([]) }} placeholder={'예: 청소 당번\n칠판 지우기\n발표 순서'} /><small>한 줄에 하나씩 입력해 주세요.</small></div>}
+          <GameStage method={method} picks={picks} drawing={isDrawing} winner={winner} pending={pending} teams={target === 'group' ? [] : data.teams || []} needSetup={needSetup} onDraw={startDraw} onSetup={() => target === 'custom' ? document.getElementById('custom-items')?.focus() : target === 'inputNumber' ? document.getElementById('number-start')?.focus() : selectTeacher()} setupLabel={target === 'custom' ? '항목 입력하기' : target === 'inputNumber' ? '번호 확인하기' : '명부 등록하기'} />
+          {winners.length > 1 && !isDrawing && <div className="multi-results" role="status"><strong>선출 결과 · {winners.length}개</strong><div>{winners.map(pick => <span key={pick.key}>{pick.label}</span>)}</div></div>}
+          {method === 'teams' && target !== 'group' && (data.teams?.length || 0) > 0 && !isDrawing && <div className="team-results">{data.teams!.map((team, i) => <div key={i} className={`team-result team-result-${i % 4}`}><strong>{team.name} <small>{team.members.length}명</small></strong><p>{team.members.join(' · ') || '배정된 친구 없음'}</p></div>)}</div>}
+          <div className="play-footer"><p><CircleHelp size={16}/>{method === 'teams' && target !== 'group' ? '인원을 골고루 나누고 학생 명부의 모둠도 바꿔요.' : '적게 뽑힌 항목을 먼저 골라 골고루 나오게 해요.'}</p><button className="draw-button" disabled={!picks.length || isDrawing} onClick={startDraw}>{isDrawing ? '뽑는 중...' : method === 'teams' && target !== 'group' ? '팀 배정 시작!' : winner ? '다시 뽑기' : '뽑기 시작!'} <Sparkles size={18}/></button></div>
+        </section><aside className="history-card"><div className="history-head"><div><span className="history-icon"><History size={20}/></span><h3>최근 뽑기</h3></div><button title="기록 지우기" aria-label="기록 지우기" onClick={() => update({ history: [] })}><RotateCcw size={17}/></button></div>{data.history.length ? <div className="history-list">{data.history.slice(0, 7).map((item, i) => <div className="history-item" key={`${i}-${item.at}`}><span className="history-avatar">{METHOD[item.method]?.icon || '🎈'}</span><div><strong>{item.label}</strong><small>{METHOD[item.method]?.name || '뽑기'} · {TARGET[item.target] || '선출'}</small></div><time>{item.at}</time></div>)}</div> : <div className="history-empty"><span>🎈</span><strong>아직 뽑기 기록이 없어요</strong><p>첫 번째 주인공을 뽑아 볼까요?</p></div>}<div className="history-foot"><Trophy size={17}/> 모두에게 공평한 즐거움!</div></aside></div>
         <footer className="footer">© 두근두근 뽑기 교실 <span>오늘도 즐거운 하루 보내세요 ♡</span></footer>
       </div> : <div className="content settings-content"><div className="settings-title"><button className="back-link" onClick={() => setSection('draw')}><ArrowLeft size={17}/> 뽑기 화면으로</button><h1>선생님 설정 <span>⚙️</span></h1><p>우리 반 명부와 모둠을 준비해 주세요.</p></div>
         {notice && <div className="notice" role="status"><Check size={17}/>{notice}<button onClick={() => setNotice('')}><X size={16}/></button></div>}
