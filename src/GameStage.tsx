@@ -5,7 +5,7 @@ type Props = {
   method: Method
   picks: Pick[]
   drawing: boolean
-  winner: Pick | null
+  winners: Pick[]
   pending: Pick | null
   teams: TeamResult[]
   needSetup: string
@@ -50,7 +50,7 @@ function Ladder({ picks, pending, drawing }: { picks: Pick[]; pending: Pick | nu
     {pending && <polyline points={board.points} className={`ladder-path ${drawing ? 'tracing' : ''}`}/>}
   </svg></div>
 }
-export default function GameStage({ method, picks, drawing, winner, pending, teams, needSetup, onDraw, onSetup, setupLabel }: Props) {
+export default function GameStage({ method, picks, drawing, winners, pending, teams, needSetup, onDraw, onSetup, setupLabel }: Props) {
   const [shuffling, setShuffling] = useState(false)
   const [pulling, setPulling] = useState(false)
   const shuffle = () => { if (drawing || !picks.length) return; setShuffling(true); window.setTimeout(() => setShuffling(false), 650) }
@@ -65,6 +65,6 @@ export default function GameStage({ method, picks, drawing, winner, pending, tea
     {method === 'running' && <div className="running-track">{runners.map((runner, i) => <div className="runner-lane" key={runner.key}><span className="runner-name">{runner.label}</span><div className="runner-course"><span className="runner-figure" style={{ '--finish': pending?.key === runner.key ? '84%' : `${53 + (i * 7) % 21}%` } as CSSProperties}>{['🏃','🏃‍♀️','🏃‍♂️','🏃','🏃‍♀️'][i]}</span><span className="track-finish">🏁</span></div></div>)}</div>}
     {method === 'teams' && <div className="team-game"><div className="team-claw"><span>✦</span><i/></div><div className="team-people">{picks.slice(0, 10).map((pick, i) => <span key={pick.key} style={{ '--i': i } as CSSProperties} title={pick.label}>👤</span>)}</div><div className="team-boxes">{teams.length ? teams.map((team, i) => <div key={i} className={`team-box box-${i % 4}`}><strong>{team.name}</strong><small>{team.members.length}명</small></div>) : <div className="team-instruction">기계팔이 친구들을 모둠에 나눠 줘요</div>}</div></div>}
     {picks.length === 0 && <div className="empty-overlay"><div>📋</div><strong>뽑을 항목이 아직 없어요</strong><p>{needSetup}</p><button onClick={onSetup}>{setupLabel} →</button></div>}
-    {winner && <div className="winner-overlay"><span className="winner-confetti">✦ ✧ ✦</span><small>축하해요! 뽑힌 주인공은</small><strong>{winner.label}</strong>{winner.detail && <span>{winner.detail}</span>}</div>}
+    {winners.length > 0 && <div className="winner-overlay"><span className="winner-confetti">✦ ✧ ✦</span><small>축하해요! 뽑힌 주인공{winners.length > 1 ? '들은' : '은'}</small><div className={`stage-winners ${winners.length === 1 ? 'single' : ''}`}>{winners.map(pick => <div className="stage-winner" key={pick.key}><strong>{pick.label}</strong>{pick.detail && <span>{pick.detail}</span>}</div>)}</div></div>}
   </div>
 }

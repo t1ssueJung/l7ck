@@ -14,8 +14,8 @@ type Saved = { students: Student[]; groupNames: string[]; custom: string; number
 const STORAGE = 'lucky-classroom-v1'
 const AUTH = 'lucky-classroom-password-v1'
 const METHOD: Record<Method, { name: string; sub: string; icon: string; color: string }> = {
-  gacha: { name: '가챠 뽑기', sub: '캡슐을 톡! 열어 봐요', icon: '🔮', color: 'peach' },
-  gacha2d: { name: '또 다른 가챠', sub: '손잡이를 쭉 당겨요', icon: '🕹️', color: 'purple' },
+  gacha: { name: '캡슐 뽑기', sub: '캡슐을 톡! 열어 봐요', icon: '🔮', color: 'peach' },
+  gacha2d: { name: '캡슐 뽑기 2', sub: '손잡이를 쭉 당겨요', icon: '🕹️', color: 'purple' },
   garapon: { name: '추첨기', sub: '빙글빙글 손잡이를 돌려요', icon: '🟡', color: 'yellow' },
   running: { name: '달리기', sub: '친구들이 결승선으로 달려요', icon: '🏃', color: 'blue' },
   teams: { name: '팀 배정', sub: '친구들을 모둠에 나눠요', icon: '🤖', color: 'mint' },
@@ -25,7 +25,7 @@ const METHOD: Record<Method, { name: string; sub: string; icon: string; color: s
   ladder: { name: '사다리타기', sub: '선을 따라 당첨을 찾아요', icon: '🪜', color: 'purple' },
 }
 const METHOD_ORDER: Method[] = ['gacha', 'gacha2d', 'ticket', 'ladder', 'garapon', 'running', 'teams']
-const TARGET: Record<Target, string> = { group: '모둠 선출', inputNumber: '발표 도우미', custom: '직접 입력 선출', all: '남·여 전체 랜덤 선출', girls: '여학생만 선출', boys: '남학생만 선출', name: '이름', number: '번호' }
+const TARGET: Record<Target, string> = { group: '모둠 선출', inputNumber: '번호 입력 선출', custom: '직접 입력 선출', all: '남·여 전체 랜덤 선출', girls: '여학생만 선출', boys: '남학생만 선출', name: '이름', number: '번호' }
 const TARGET_ORDER: Target[] = ['group', 'inputNumber', 'custom', 'all', 'girls', 'boys']
 const TARGET_ICON: Record<Target, string> = { group: '👥', inputNumber: '🔢', custom: '✍️', all: '🧑‍🤝‍🧑', girls: '👧', boys: '👦', name: '👤', number: '🔢' }
 const defaultSaved: Saved = { students: [], groupNames: ['햇살 모둠', '구름 모둠', '별빛 모둠', '무지개 모둠'], custom: '', numberStart: 1, numberEnd: 30, numberDrawCount: 1, customDrawCount: 1, studentDrawCount: 1, groupDrawCount: 1, counts: {}, history: [], recent: {}, teams: [] }
@@ -80,11 +80,32 @@ function App() {
   const [winner, setWinner] = useState<Pick | null>(null)
   const [pending, setPending] = useState<Pick | null>(null)
   const [winners, setWinners] = useState<Pick[]>([])
+  const [resultOpen, setResultOpen] = useState(false)
+  const [isFullscreen, setIsFullscreen] = useState(false)
   const [sideOpen, setSideOpen] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
+  const resultRef = useRef<HTMLDivElement>(null)
   const timerRef = useRef<number | undefined>(undefined)
   useEffect(() => { localStorage.setItem(STORAGE, JSON.stringify(data)) }, [data])
   useEffect(() => () => window.clearTimeout(timerRef.current), [])
+  useEffect(() => {
+    if (!resultOpen) return
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    const onKeyDown = (event: KeyboardEvent) => { if (event.key === 'Escape') setResultOpen(false) }
+    window.addEventListener('keydown', onKeyDown)
+    return () => { document.body.style.overflow = previousOverflow; window.removeEventListener('keydown', onKeyDown) }
+  }, [resultOpen])
+  useEffect(() => {
+    const onFullscreenChange = () => setIsFullscreen(document.fullscreenElement === resultRef.current)
+    document.addEventListener('fullscreenchange', onFullscreenChange)
+    return () => document.removeEventListener('fullscreenchange', onFullscreenChange)
+  }, [])
+  const closeResults = () => { if (document.fullscreenElement === resultRef.current) void document.exitFullscreen(); setResultOpen(false) }
+  const toggleFullscreen = () => {
+    if (document.fullscreenElement === resultRef.current) void document.exitFullscreen()
+    else void resultRef.current?.requestFullscreen()
+  }
   const update = (part: Partial<Saved>) => setData(current => ({ ...current, ...part }))
   const picks = useMemo<Pick[]>(() => {
     if (target === 'custom') return [...new Set(data.custom.split(/\n/).map(x => x.trim()).filter(Boolean))].map((label, i) => ({ id: String(i), label, key: label }))
@@ -128,10 +149,11 @@ function App() {
     const sheet = XLSX.utils.aoa_to_sheet([['번호', '이름', '성별', '모둠'], [1, '김하늘', '여', 1], [2, '이도윤', '남', 2]])
     const book = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(book, sheet, '학생명부'); XLSX.writeFile(book, '학생명부_양식.xlsx')
   }
-  const changeMethod = (next: Method) => { window.clearTimeout(timerRef.current); setIsDrawing(false); setWinner(null); setWinners([]); setPending(null); setMethod(next) }
-  const changeTarget = (next: Target) => { window.clearTimeout(timerRef.current); setIsDrawing(false); setWinner(null); setWinners([]); setPending(null); setTarget(next); if (method === 'teams') update({ teams: [] }) }
+  const changeMethod = (next: Method) => { window.clearTimeout(timerRef.current); setResultOpen(false); setIsDrawing(false); setWinner(null); setWinners([]); setPending(null); setMethod(next) }
+  const changeTarget = (next: Target) => { window.clearTimeout(timerRef.current); setResultOpen(false); setIsDrawing(false); setWinner(null); setWinners([]); setPending(null); setTarget(next); if (method === 'teams') update({ teams: [] }) }
   const startDraw = () => {
     if (isDrawing || !picks.length) return
+    setResultOpen(false)
     if (method === 'teams' && target !== 'group') {
       const shuffled = [...picks]
       for (let i = shuffled.length - 1; i > 0; i--) { const j = randomIndex(i + 1); [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]] }
@@ -153,13 +175,14 @@ function App() {
         nextCounts[`team:${target}:${pick.key}:${group}`] = (nextCounts[`team:${target}:${pick.key}:${group}`] || 0) + 1
         teams[group].members.push(pick.label); assigned.set(pick.id, group)
       })
-      setWinner(null); setPending(null); setIsDrawing(true)
+      setWinner(null); setWinners([]); setPending(null); setIsDrawing(true)
       timerRef.current = window.setTimeout(() => {
         setData(current => ({ ...current, teams, counts: nextCounts,
           students: target === 'custom' ? current.students : current.students.map(student => ({ ...student, group: assigned.get(student.id) ?? student.group })),
           history: [{ label: `${shuffled.length}명 팀 배정`, detail: `${teams.length}개 모둠`, method, target, at: new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' }) }, ...current.history].slice(0, 30),
         }))
         setIsDrawing(false)
+        setResultOpen(true)
       }, 2400)
       return
     }
@@ -181,6 +204,7 @@ function App() {
     setWinner(null); setWinners([]); setPending(selected[0]); setIsDrawing(true)
     timerRef.current = window.setTimeout(() => {
       setWinner(selected[0]); setWinners(selected); setPending(null); setIsDrawing(false)
+      setResultOpen(true)
       setData(current => ({ ...current,
         counts,
         recent: { ...current.recent, [scope]: [...(current.recent[scope] || []), ...selected.map(pick => pick.key)].slice(-Math.max(1, Math.floor(picks.length / 3))) },
@@ -234,10 +258,10 @@ function App() {
           </div>
           {target === 'inputNumber' && data.numberStart > data.numberEnd && <p className="draw-warning">마지막 번호는 시작 번호 이상이어야 해요.</p>}
           {target === 'custom' && <div className="custom-entry"><label htmlFor="custom-items">뽑을 내용을 적어주세요</label><textarea id="custom-items" value={data.custom} onChange={e => { update({ custom: e.target.value }); setWinner(null); setWinners([]) }} placeholder={'예: 청소 당번\n칠판 지우기\n발표 순서'} /><small>한 줄에 하나씩 입력해 주세요.</small></div>}
-          <GameStage method={method} picks={picks} drawing={isDrawing} winner={winner} pending={pending} teams={target === 'group' ? [] : data.teams || []} needSetup={needSetup} onDraw={startDraw} onSetup={() => target === 'custom' ? document.getElementById('custom-items')?.focus() : target === 'inputNumber' ? document.getElementById('number-start')?.focus() : selectTeacher()} setupLabel={target === 'custom' ? '항목 입력하기' : target === 'inputNumber' ? '번호 확인하기' : '명부 등록하기'} />
+          <GameStage method={method} picks={picks} drawing={isDrawing} winners={winners} pending={pending} teams={target === 'group' ? [] : data.teams || []} needSetup={needSetup} onDraw={startDraw} onSetup={() => target === 'custom' ? document.getElementById('custom-items')?.focus() : target === 'inputNumber' ? document.getElementById('number-start')?.focus() : selectTeacher()} setupLabel={target === 'custom' ? '항목 입력하기' : target === 'inputNumber' ? '번호 확인하기' : '명부 등록하기'} />
           {winners.length > 1 && !isDrawing && <div className="multi-results" role="status"><strong>선출 결과 · {winners.length}개</strong><div>{winners.map(pick => <span key={pick.key}>{pick.label}</span>)}</div></div>}
           {method === 'teams' && target !== 'group' && (data.teams?.length || 0) > 0 && !isDrawing && <div className="team-results">{data.teams!.map((team, i) => <div key={i} className={`team-result team-result-${i % 4}`}><strong>{team.name} <small>{team.members.length}명</small></strong><p>{team.members.join(' · ') || '배정된 친구 없음'}</p></div>)}</div>}
-          <div className="play-footer"><p><CircleHelp size={16}/>{method === 'teams' && target !== 'group' ? '인원을 골고루 나누고 학생 명부의 모둠도 바꿔요.' : '적게 뽑힌 항목을 먼저 골라 골고루 나오게 해요.'}</p><button className="draw-button" disabled={!picks.length || isDrawing} onClick={startDraw}>{isDrawing ? '뽑는 중...' : method === 'teams' && target !== 'group' ? '팀 배정 시작!' : winner ? '다시 뽑기' : '뽑기 시작!'} <Sparkles size={18}/></button></div>
+          <div className="play-footer"><p><CircleHelp size={16}/>{method === 'teams' && target !== 'group' ? '인원을 골고루 나누고 학생 명부의 모둠도 바꿔요.' : '적게 뽑힌 항목을 먼저 골라 골고루 나오게 해요.'}</p>{!isDrawing && (winner || (method === 'teams' && target !== 'group' && data.teams?.length)) && <button className="result-reopen" onClick={() => setResultOpen(true)}>결과 크게 보기 ↗</button>}<button className="draw-button" disabled={!picks.length || isDrawing} onClick={startDraw}>{isDrawing ? '뽑는 중...' : method === 'teams' && target !== 'group' ? '팀 배정 시작!' : winner ? '다시 뽑기' : '뽑기 시작!'} <Sparkles size={18}/></button></div>
         </section><aside className="history-card"><div className="history-head"><div><span className="history-icon"><History size={20}/></span><h3>최근 뽑기</h3></div><button title="기록 지우기" aria-label="기록 지우기" onClick={() => update({ history: [] })}><RotateCcw size={17}/></button></div>{data.history.length ? <div className="history-list">{data.history.slice(0, 7).map((item, i) => <div className="history-item" key={`${i}-${item.at}`}><span className="history-avatar">{METHOD[item.method]?.icon || '🎈'}</span><div><strong>{item.label}</strong><small>{METHOD[item.method]?.name || '뽑기'} · {TARGET[item.target] || '선출'}</small></div><time>{item.at}</time></div>)}</div> : <div className="history-empty"><span>🎈</span><strong>아직 뽑기 기록이 없어요</strong><p>첫 번째 주인공을 뽑아 볼까요?</p></div>}<div className="history-foot"><Trophy size={17}/> 모두에게 공평한 즐거움!</div></aside></div>
         <footer className="footer">© 두근두근 뽑기 교실 <span>오늘도 즐거운 하루 보내세요 ♡</span></footer>
       </div> : <div className="content settings-content"><div className="settings-title"><button className="back-link" onClick={() => setSection('draw')}><ArrowLeft size={17}/> 뽑기 화면으로</button><h1>선생님 설정 <span>⚙️</span></h1><p>우리 반 명부와 모둠을 준비해 주세요.</p></div>
@@ -247,6 +271,7 @@ function App() {
         <section className="settings-card"><div className="settings-card-head"><span className="settings-icon peach-icon"><ShieldCheck size={21}/></span><div><h2>비밀번호 변경</h2><p>교사용 화면 비밀번호를 변경해요.</p></div></div><form className="password-form" onSubmit={changePassword}><label>현재 비밀번호<input type="password" value={oldPassword} onChange={e => setOldPassword(e.target.value)} required/></label><label>새 비밀번호<input type="password" value={newPassword} onChange={e => setNewPassword(e.target.value)} minLength={6} required/></label><button type="submit">비밀번호 변경 <ArrowRight size={16}/></button></form></section></div></div><div className="privacy-note"><LockKeyhole size={16}/> 이 브라우저에 명부와 설정이 저장됩니다. 다른 기기에는 자동으로 공유되지 않아요. 공용 기기에서는 사용 후 브라우저 데이터를 지워 주세요.</div>
       </div>}
     </main>
+    {resultOpen && <div className="result-screen" ref={resultRef} role="dialog" aria-modal="true" aria-labelledby="result-title"><div className="result-toolbar"><span>✿ 두근두근 뽑기 교실</span><div><button onClick={toggleFullscreen}>{isFullscreen ? '전체 화면 종료' : '전체 화면'}</button><button autoFocus onClick={closeResults} aria-label="결과 화면 닫기"><X size={23}/></button></div></div><div className="result-panel"><div className="result-stars" aria-hidden="true">✦ ✧ ✦</div><p className="result-kicker">{METHOD[method].icon} {METHOD[method].name} · {TARGET[target]}</p><h2 id="result-title">{method === 'teams' && target !== 'group' ? '모둠 배정 결과' : '오늘의 주인공'}</h2>{method === 'teams' && target !== 'group' ? <div className="result-team-grid">{(data.teams || []).map((team, i) => <div className="result-team" key={i}><strong>{team.name} <small>{team.members.length}명</small></strong><p>{team.members.join(' · ') || '배정된 친구 없음'}</p></div>)}</div> : <div className={`result-winners ${winners.length === 1 ? 'single' : ''}`}>{winners.map((pick, i) => <div className="result-winner" key={pick.key}><small>{winners.length > 1 ? `${i + 1}번째 선출` : '축하해요!'}</small><strong>{pick.label}</strong>{pick.detail && <span>{pick.detail}</span>}</div>)}</div>}<p className="result-note">{method === 'teams' && target !== 'group' ? '우리 모둠과 함께 즐겁게 시작해요!' : '짝짝짝! 모두 함께 축하해 주세요 👏'}</p></div><div className="result-bottom"><button onClick={closeResults}>닫기</button><button onClick={() => { closeResults(); startDraw() }}>다시 뽑기 ✨</button></div></div>}
     {loginOpen && <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) setLoginOpen(false) }}><form className="login-modal" onSubmit={login}><button className="modal-close" type="button" onClick={() => setLoginOpen(false)}><X size={21}/></button><div className="modal-icon"><LockKeyhole size={27}/></div><h2>선생님, 안녕하세요!</h2><p>교사용 설정을 열려면 비밀번호를 입력해 주세요.</p><label>비밀번호<input autoFocus type="password" value={password} onChange={e => setPassword(e.target.value)} placeholder="비밀번호 입력" /></label>{loginError && <div className="login-error">{loginError}</div>}<button className="login-submit" type="submit">설정 열기 <ArrowRight size={17}/></button>{!localStorage.getItem(AUTH) && <small>처음 비밀번호는 123456! 입니다.</small>}</form></div>}
   </div>
 }
