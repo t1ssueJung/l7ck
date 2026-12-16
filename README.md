@@ -9,7 +9,17 @@ npm ci
 npm run dev
 ```
 
-브라우저에서 안내된 주소를 엽니다. 교사용 설정의 초기 비밀번호는 `123456!`입니다. 로그인 후 바로 변경하세요.
+Supabase 설정이 없는 개발 환경에서는 기존 브라우저 저장 방식으로 작동합니다. 교사용 설정의 초기 비밀번호는 `123456!`입니다. Supabase가 연결된 배포에서는 선생님이 이메일과 개별 비밀번호로 계정을 만들며, 초기 공통 비밀번호를 사용하지 않습니다.
+
+## 선생님 계정과 여러 기기 동기화
+
+1. Supabase 프로젝트를 만듭니다.
+2. SQL 편집기에서 [`supabase/schema.sql`](supabase/schema.sql)을 실행해 `classrooms` 테이블과 행별 접근 정책을 설정합니다.
+3. **Authentication → URL Configuration**에서 Site URL을 GitHub Pages 주소(`https://t1ssuejung.github.io/l7ck/`)로 설정하고, Redirect URLs에도 같은 주소를 추가합니다.
+4. GitHub 저장소 **Settings → Secrets and variables → Actions → Variables**에 `SUPABASE_URL`과 `SUPABASE_PUBLISHABLE_KEY`를 추가합니다. 프로젝트의 URL과 publishable key를 사용합니다. `service_role` 키나 비밀 키는 입력하지 않습니다.
+5. GitHub Actions의 **Deploy to GitHub Pages**를 다시 실행합니다. 배포 빌드에서 위 값이 `VITE_` 환경 변수로 전달됩니다.
+
+이후 선생님마다 계정을 만들고 자기 명부를 등록합니다. 데이터는 Supabase에서 계정 ID별로 구분하며, 행별 접근 정책이 다른 선생님의 명부 조회와 변경을 차단합니다. 기존 브라우저에 저장한 명부가 있는 경우 첫 로그인 때 계정으로 복사할지 선택할 수 있습니다. 여러 기기를 동시에 열어 수정하는 경우 마지막 저장 내용이 적용됩니다.
 
 ## 명부 형식
 
@@ -17,10 +27,8 @@ npm run dev
 
 ## GitHub Pages 배포
 
-1. GitHub에서 새 저장소를 만들고 이 프로젝트를 `main` 브랜치에 올립니다.
-2. 저장소 **Settings → Pages → Build and deployment**에서 **Source**를 **GitHub Actions**로 선택합니다.
-3. `main`에 푸시하면 `.github/workflows/deploy.yml`이 빌드하고 배포합니다.
+저장소 **Settings → Pages → Build and deployment**에서 **Source**를 **GitHub Actions**로 선택합니다. `main`에 푸시하면 `.github/workflows/deploy.yml`이 빌드하고 배포합니다.
 
 ## 데이터와 보안
 
-학생 명부, 모둠, 뽑기 기록, 비밀번호 해시는 **현재 브라우저의 저장 공간**에만 보관합니다. 다른 기기나 브라우저로 자동 동기화되지 않습니다. GitHub Pages는 정적 사이트이므로 이 비밀번호는 서버 인증이나 강한 접근 통제가 아닙니다. 학생 개인정보를 여러 기기에서 안전하게 공유해야 한다면 인증과 데이터베이스를 갖춘 별도 서버가 필요합니다. 공용 기기에서는 브라우저 데이터를 관리하세요.
+Supabase 연결 전에는 명부가 브라우저에만 저장됩니다. 계정 기능을 켜면 학생 명부와 뽑기 기록이 Supabase 프로젝트에 저장됩니다. 공개 저장소에는 실사용 학생 명부를 올리지 마세요. 학교의 학생 개인정보 처리 기준에 맞게 보관 지역, 계정 관리 및 삭제 정책을 확인하세요.
