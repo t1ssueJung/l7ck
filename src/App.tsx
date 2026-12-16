@@ -8,6 +8,7 @@ export type Method = 'gacha' | 'gacha2d' | 'ticket' | 'ladder' | 'garapon' | 'ru
 type Target = 'group' | 'inputNumber' | 'custom' | 'all' | 'girls' | 'boys' | 'name' | 'number'
 export type Pick = { id: string; label: string; detail?: string; key: string }
 export type TeamResult = { name: string; members: string[] }
+export type TeamPlan = { entries: Pick[]; groups: number[]; names: string[] }
 type Result = { label: string; detail?: string; method: Method; target: Target; at: string }
 type Saved = { students: Student[]; groupNames: string[]; custom: string; numberStart: number; numberEnd: number; numberDrawCount: number; customDrawCount: number; studentDrawCount: number; groupDrawCount: number; counts: Record<string, number>; history: Result[]; recent: Record<string, string[]>; teams?: TeamResult[] }
 
@@ -80,6 +81,7 @@ function App() {
   const [winner, setWinner] = useState<Pick | null>(null)
   const [pending, setPending] = useState<Pick | null>(null)
   const [winners, setWinners] = useState<Pick[]>([])
+  const [teamPlan, setTeamPlan] = useState<TeamPlan | null>(null)
   const [resultOpen, setResultOpen] = useState(false)
   const [isFullscreen, setIsFullscreen] = useState(false)
   const [sideOpen, setSideOpen] = useState(false)
@@ -149,8 +151,8 @@ function App() {
     const sheet = XLSX.utils.aoa_to_sheet([['번호', '이름', '성별', '모둠'], [1, '김하늘', '여', 1], [2, '이도윤', '남', 2]])
     const book = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(book, sheet, '학생명부'); XLSX.writeFile(book, '학생명부_양식.xlsx')
   }
-  const changeMethod = (next: Method) => { window.clearTimeout(timerRef.current); setResultOpen(false); setIsDrawing(false); setWinner(null); setWinners([]); setPending(null); setMethod(next) }
-  const changeTarget = (next: Target) => { window.clearTimeout(timerRef.current); setResultOpen(false); setIsDrawing(false); setWinner(null); setWinners([]); setPending(null); setTarget(next); if (method === 'teams') update({ teams: [] }) }
+  const changeMethod = (next: Method) => { window.clearTimeout(timerRef.current); setResultOpen(false); setIsDrawing(false); setWinner(null); setWinners([]); setPending(null); setTeamPlan(null); setMethod(next) }
+  const changeTarget = (next: Target) => { window.clearTimeout(timerRef.current); setResultOpen(false); setIsDrawing(false); setWinner(null); setWinners([]); setPending(null); setTeamPlan(null); setTarget(next); if (method === 'teams') update({ teams: [] }) }
   const startDraw = () => {
     if (isDrawing || !picks.length) return
     setResultOpen(false)
@@ -166,15 +168,18 @@ function App() {
       const extraOrder = teams.map((_, i) => i)
       for (let i = extraOrder.length - 1; i > 0; i--) { const j = randomIndex(i + 1); [extraOrder[i], extraOrder[j]] = [extraOrder[j], extraOrder[i]] }
       const remaining = teams.map((_, i) => Math.floor(shuffled.length / teams.length) + (extraOrder.slice(0, shuffled.length % teams.length).includes(i) ? 1 : 0))
+      const planGroups: number[] = []
       shuffled.forEach(pick => {
         const possible = remaining.map((seats, group) => ({ seats, group, count: nextCounts[`team:${target}:${pick.key}:${group}`] || 0 })).filter(item => item.seats > 0)
         const least = Math.min(...possible.map(item => item.count))
         const choices = possible.filter(item => item.count === least)
         const group = choices[randomIndex(choices.length)].group
         remaining[group]--
+        planGroups.push(group)
         nextCounts[`team:${target}:${pick.key}:${group}`] = (nextCounts[`team:${target}:${pick.key}:${group}`] || 0) + 1
         teams[group].members.push(pick.label); assigned.set(pick.id, group)
       })
+      setTeamPlan({ entries: shuffled.slice(0, 12), groups: planGroups.slice(0, 12), names: teams.map(team => team.name) })
       setWinner(null); setWinners([]); setPending(null); setIsDrawing(true)
       timerRef.current = window.setTimeout(() => {
         setData(current => ({ ...current, teams, counts: nextCounts,
@@ -183,7 +188,7 @@ function App() {
         }))
         setIsDrawing(false)
         setResultOpen(true)
-      }, 2400)
+      }, Math.max(2800, Math.min(shuffled.length, 12) * 580 + 550))
       return
     }
     const scope = target
@@ -201,6 +206,7 @@ function App() {
       remaining.splice(remaining.findIndex(pick => pick.key === picked.key), 1)
       counts[`${scope}:${picked.key}`] = (counts[`${scope}:${picked.key}`] || 0) + 1
     }
+    if (method === 'teams' && target === 'group') setTeamPlan({ entries: selected.slice(0, 12), groups: selected.slice(0, 12).map(pick => Number(pick.id)), names: data.groupNames })
     setWinner(null); setWinners([]); setPending(selected[0]); setIsDrawing(true)
     timerRef.current = window.setTimeout(() => {
       setWinner(selected[0]); setWinners(selected); setPending(null); setIsDrawing(false)
@@ -210,7 +216,7 @@ function App() {
         recent: { ...current.recent, [scope]: [...(current.recent[scope] || []), ...selected.map(pick => pick.key)].slice(-Math.max(1, Math.floor(picks.length / 3))) },
         history: [{ label: selected.map(pick => pick.label).join(' · '), detail: selected.length > 1 ? `${selected.length}개 선출` : selected[0].detail, method, target, at: new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' }) }, ...current.history].slice(0, 30),
       }))
-    }, method === 'running' ? 3000 : method === 'ladder' ? 2500 : 1900)
+    }, method === 'running' ? 4600 : method === 'teams' ? Math.max(2400, Math.min(selected.length, 12) * 580 + 550) : method === 'ladder' ? 2500 : 1900)
   }
   useEffect(() => {
     if (section !== 'draw') return
@@ -258,7 +264,7 @@ function App() {
           </div>
           {target === 'inputNumber' && data.numberStart > data.numberEnd && <p className="draw-warning">마지막 번호는 시작 번호 이상이어야 해요.</p>}
           {target === 'custom' && <div className="custom-entry"><label htmlFor="custom-items">뽑을 내용을 적어주세요</label><textarea id="custom-items" value={data.custom} onChange={e => { update({ custom: e.target.value }); setWinner(null); setWinners([]) }} placeholder={'예: 청소 당번\n칠판 지우기\n발표 순서'} /><small>한 줄에 하나씩 입력해 주세요.</small></div>}
-          <GameStage method={method} picks={picks} drawing={isDrawing} winners={winners} pending={pending} teams={target === 'group' ? [] : data.teams || []} needSetup={needSetup} onDraw={startDraw} onSetup={() => target === 'custom' ? document.getElementById('custom-items')?.focus() : target === 'inputNumber' ? document.getElementById('number-start')?.focus() : selectTeacher()} setupLabel={target === 'custom' ? '항목 입력하기' : target === 'inputNumber' ? '번호 확인하기' : '명부 등록하기'} />
+          <GameStage method={method} picks={picks} drawing={isDrawing} winners={winners} pending={pending} teams={target === 'group' ? [] : data.teams || []} teamPlan={teamPlan} needSetup={needSetup} onDraw={startDraw} onSetup={() => target === 'custom' ? document.getElementById('custom-items')?.focus() : target === 'inputNumber' ? document.getElementById('number-start')?.focus() : selectTeacher()} setupLabel={target === 'custom' ? '항목 입력하기' : target === 'inputNumber' ? '번호 확인하기' : '명부 등록하기'} />
           {winners.length > 1 && !isDrawing && <div className="multi-results" role="status"><strong>선출 결과 · {winners.length}개</strong><div>{winners.map(pick => <span key={pick.key}>{pick.label}</span>)}</div></div>}
           {method === 'teams' && target !== 'group' && (data.teams?.length || 0) > 0 && !isDrawing && <div className="team-results">{data.teams!.map((team, i) => <div key={i} className={`team-result team-result-${i % 4}`}><strong>{team.name} <small>{team.members.length}명</small></strong><p>{team.members.join(' · ') || '배정된 친구 없음'}</p></div>)}</div>}
           <div className="play-footer"><p><CircleHelp size={16}/>{method === 'teams' && target !== 'group' ? '인원을 골고루 나누고 학생 명부의 모둠도 바꿔요.' : '적게 뽑힌 항목을 먼저 골라 골고루 나오게 해요.'}</p>{!isDrawing && (winner || (method === 'teams' && target !== 'group' && data.teams?.length)) && <button className="result-reopen" onClick={() => setResultOpen(true)}>결과 크게 보기 ↗</button>}<button className="draw-button" disabled={!picks.length || isDrawing} onClick={startDraw}>{isDrawing ? '뽑는 중...' : method === 'teams' && target !== 'group' ? '팀 배정 시작!' : winner ? '다시 뽑기' : '뽑기 시작!'} <Sparkles size={18}/></button></div>
