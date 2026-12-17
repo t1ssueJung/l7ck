@@ -80,3 +80,16 @@
 .garapon-ball{flex:none}
 @keyframes contents-rattle{0%{transform:translate(0,0) rotate(-15deg)}50%{transform:translate(var(--rattle-x),var(--rattle-y)) rotate(17deg)}100%{transform:translate(calc(0px - var(--rattle-x)),calc(0px - var(--rattle-y))) rotate(-22deg)}}
 @media(prefers-reduced-motion:reduce){.drawing.phase-1 .gacha-top .capsule,.drawing.phase-1 .pull-window .mini-capsule,.drawing.phase-1 .garapon-ball,.drawing.phase-2 .gacha-top .capsule,.drawing.phase-2 .pull-window .mini-capsule,.drawing.phase-2 .garapon-ball,.drawing.phase-2 .ticket-pulled{animation:none!important}.drawing.phase-2 .ticket-pulled{opacity:1;transform:translateY(-67px)}}
+
+/* Staggered capsules and a visible cup opening. */
+.pull-window{display:block}
+.pull-window .mini-capsule{position:absolute}
+.drawing.phase-1 .gacha-top .capsule,.drawing.phase-2 .gacha-top .capsule,.shuffling .gacha-top .capsule{animation-name:capsule-tumble!important;animation-duration:.52s!important;animation-timing-function:ease-in-out!important;animation-iteration-count:infinite!important}
+.drawing.phase-1 .pull-window .mini-capsule,.drawing.phase-2 .pull-window .mini-capsule{animation-name:capsule-tumble!important;animation-duration:.47s!important;animation-timing-function:ease-in-out!important;animation-iteration-count:infinite!important}
+@keyframes capsule-tumble{0%{transform:translate(0,0) rotate(-9deg)}24%{transform:translate(var(--rattle-x),var(--rattle-y)) rotate(24deg)}53%{transform:translate(calc(0px - var(--rattle-x)),calc(0px - var(--rattle-y))) rotate(-31deg)}78%{transform:translate(var(--rattle-y),calc(0px - var(--rattle-x))) rotate(17deg)}100%{transform:translate(0,0) rotate(-9deg)}}
+.ticket-cup-back{top:129px;z-index:0;background:linear-gradient(90deg,#99613f,#c38b61 50%,#976040)}
+.ticket-rim{top:118px;z-index:1;background:radial-gradient(ellipse at 50% 49%,#71472f 0 56%,#ad724c 58% 71%,#f1cd9c 73%);border:4px solid #f4d6a3;box-shadow:inset 0 7px 12px #4c291f80}
+.ticket-sticks{top:62px;z-index:2}
+.ticket-rim-front{position:absolute;top:138px;left:16px;width:210px;height:20px;z-index:4;border:6px solid #f4d6a3;border-top:0;border-radius:0 0 50% 50%;background:linear-gradient(#d5a06e,#e8ba85);box-shadow:0 4px 5px #a06b4844;pointer-events:none}
+.ticket-cup{top:151px;height:97px;z-index:3;border-top:0}
+@media(prefers-reduced-motion:reduce){.drawing.phase-1 .gacha-top .capsule,.drawing.phase-2 .gacha-top .capsule,.shuffling .gacha-top .capsule,.drawing.phase-1 .pull-window .mini-capsule,.drawing.phase-2 .pull-window .mini-capsule{animation:none!important}}
