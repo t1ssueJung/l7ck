@@ -236,7 +236,7 @@ function App() {
         recent: isOrder ? current.recent : { ...current.recent, [scope]: [...(current.recent[scope] || []), ...selected.map(pick => pick.key)].slice(-Math.max(1, Math.floor(picks.length / 3))) },
         history: [{ label: isOrder ? selected.slice(0, 4).map(pick => pick.label).join(' → ') + (selected.length > 4 ? '…' : '') : selected.map(pick => pick.label).join(' · '), detail: isOrder ? `${selected.length}개 순서 정하기` : selected.length > 1 ? `${selected.length}개 선출` : selected[0].detail, method, target, mode: method === 'ladder' ? ladderMode : undefined, at: new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' }) }, ...current.history].slice(0, 30),
       }))
-    }, method === 'running' ? 6500 : method === 'teams' ? Math.max(3400, 1000 + selected.length * 580 + 550) : method === 'ladder' ? 2500 : 1900)
+    }, method === 'running' ? 6500 : method === 'teams' ? Math.max(3400, 1000 + selected.length * 580 + 550) : method === 'ladder' ? 3200 : 3400)
   }
   useEffect(() => {
     if (section !== 'draw') return

@@ -46,19 +46,25 @@ export function playStartSound(method: Method) {
   if (!ctx) return
   const at = ctx.currentTime + .02
   if (method === 'ticket') {
-    for (let i = 0; i < 7; i++) rustle(ctx, at + i * .21, .14, .024)
+    for (let i = 0; i < 12; i++) rustle(ctx, at + i * .21, .14, .022 + i * .001)
+    rustle(ctx, at + 2.72, .32, .055)
+    note(ctx, 720, at + 2.83, .2, .04, 'triangle')
   } else if (method === 'ladder') {
-    [740, 660, 590, 520, 470].forEach((frequency, i) => note(ctx, frequency, at + i * .28, .17, .055, 'triangle'))
+    for (let i = 0; i < 10; i++) note(ctx, 660 - i * 28, at + i * .27, .12, .035, 'triangle')
+    note(ctx, 820, at + 2.8, .24, .055, 'triangle')
   } else if (method === 'garapon') {
-    for (let i = 0; i < 9; i++) note(ctx, 280 + (i % 3) * 45, at + i * .14, .1, .04, 'triangle')
+    for (let i = 0; i < 15; i++) note(ctx, 240 + (i % 4) * 38, at + i * .18, .09, .035, 'triangle')
+    note(ctx, 520, at + 2.82, .25, .05, 'sine')
   } else if (method === 'running') {
     [660, 660, 660, 990].forEach((frequency, i) => note(ctx, frequency, at + i * .58, i === 3 ? .42 : .16, .065, 'sine'))
   } else if (method === 'teams') {
     [320, 450, 380, 560].forEach((frequency, i) => note(ctx, frequency, at + i * .19, .13, .05, 'triangle'))
   } else if (method === 'gacha2d') {
-    [430, 360, 290, 530].forEach((frequency, i) => note(ctx, frequency, at + i * .18, .14, .048, 'triangle'))
+    for (let i = 0; i < 12; i++) note(ctx, 430 - (i % 4) * 45, at + i * .21, .12, .036, 'triangle')
+    note(ctx, 630, at + 2.82, .2, .055, 'sine')
   } else {
-    [380, 450, 540, 680].forEach((frequency, i) => note(ctx, frequency, at + i * .15, .15, .05, 'triangle'))
+    for (let i = 0; i < 12; i++) note(ctx, 370 + (i % 4) * 50, at + i * .2, .12, .035, 'triangle')
+    note(ctx, 760, at + 2.82, .22, .05, 'sine')
   }
 }
 

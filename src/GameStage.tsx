@@ -1,4 +1,4 @@
-import { lazy, Suspense, useMemo, useState, type CSSProperties, type PointerEvent } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useState, type CSSProperties, type PointerEvent } from 'react'
 import type { LadderMode, Method, Pick, TeamPlan, TeamResult } from './App'
 const Arcade3D = lazy(() => import('./Arcade3D'))
 
@@ -21,6 +21,14 @@ type Props = {
   setupLabel: string
 }
 const colors = ['rose', 'mint', 'lavender', 'sun', 'sky', 'peach']
+const drawDuration = (method: Method) => method === 'ladder' ? 3200 : 3400
+const actionText: Record<string, [string, string, string]> = {
+  gacha: ['캡슐을 준비해요', '캡슐이 빙글빙글 섞여요', '행운의 캡슐이 나와요!'],
+  gacha2d: ['손잡이를 당겨요', '캡슐이 통 안에서 굴러요', '캡슐이 톡 떨어져요!'],
+  ticket: ['제비를 준비해요', '제비들이 서로 섞여요', '한 장을 쏙 뽑아요!'],
+  garapon: ['추첨기를 돌려요', '공들이 통 안에서 굴러요', '당첨 공이 나와요!'],
+  ladder: ['출발점을 확인해요', '선을 따라 내려가요', '도착점에 닿았어요!'],
+}
 const stickMix = [
   { x: -19, x2: 13, y: -15, y2: 8, turn: -13 },
   { x: 16, x2: -13, y: -23, y2: 11, turn: 11 },
@@ -69,13 +77,25 @@ function Ladder({ picks, pending, drawing, mode }: { picks: Pick[]; pending: Pic
 export default function GameStage({ method, picks, drawing, winners, pending, pendingWinners, teams, teamPlan, teamNames, drawCount, ladderMode, needSetup, onDraw, onShuffle, onSetup, setupLabel }: Props) {
   const [shuffling, setShuffling] = useState(false)
   const [pulling, setPulling] = useState(false)
+  const [elapsed, setElapsed] = useState(0)
+  useEffect(() => {
+    if (!drawing) { setElapsed(0); return }
+    const started = performance.now()
+    const timer = window.setInterval(() => setElapsed(performance.now() - started), 60)
+    return () => window.clearInterval(timer)
+  }, [drawing])
+  const progress = Math.min(1, elapsed / drawDuration(method))
+  const phase = progress < .16 ? 0 : progress < .76 ? 1 : 2
+  const mechanical = method !== 'running' && method !== 'teams'
   const shuffle = () => { if (drawing || !picks.length) return; onShuffle(); setShuffling(true); window.setTimeout(() => setShuffling(false), method === 'ticket' ? 1300 : 650) }
   const releaseLever = (event: PointerEvent<HTMLButtonElement>) => { if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId); if (pulling) { setPulling(false); onDraw() } }
-  return <div className={`game-stage game-${method} ${drawing ? 'drawing' : ''} ${shuffling ? 'shuffling' : ''}`}>
-    {method === 'gacha' && <><div className="gacha-machine"><div className="gacha-top"><span className="machine-shine"/>{Array.from({ length: 12 }, (_, i) => <button key={i} type="button" aria-label="캡슐 뽑기" className={`capsule cap-${i % 6}`} style={{ left: `${12 + (i % 4) * 24}%`, top: `${23 + Math.floor(i / 4) * 22}%`, rotate: `${(i * 37) % 70 - 35}deg` }} onClick={onDraw}/>)}</div><div className="gacha-body"><span className="machine-brand">LUCKY</span><button className="gacha-knob" onClick={onDraw} aria-label="가챠 손잡이 돌리기"><i/></button><span className="gacha-chute">{drawing ? '🔴' : '✦'}</span></div></div><button className="gacha-shuffle" onClick={shuffle}>↝ 캡슐 섞기</button></>}
-    {method === 'gacha2d' && <div className="pull-machine"><div className="pull-window">{Array.from({ length: 12 }, (_, i) => <span key={i} className={`mini-capsule cap-${i % 6}`} />)}</div><div className="pull-panel"><span>두근두근<br/>GACHA</span><button className={`pull-lever ${pulling ? 'pulled' : ''}`} aria-label="손잡이 당겨 뽑기" onPointerDown={event => { if (!drawing && picks.length) { event.currentTarget.setPointerCapture(event.pointerId); setPulling(true) } }} onPointerUp={releaseLever} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onDraw() } }}><i/></button><span className="pull-slot">{drawing ? '🟣' : '⌄'}</span></div><div className="pull-hint">손잡이를 아래로 당겨요 ↓</div></div>}
-    {method === 'ticket' && <div className="ticket-tube"><div className="ticket-sticks">{stickMix.map((motion, i) => <button key={i} onClick={onDraw} aria-label="제비 한 장 뽑기" style={{ rotate: `${-26 + i * 8}deg`, '--mix-x': `${motion.x}px`, '--mix-x2': `${motion.x2}px`, '--mix-y': `${motion.y}px`, '--mix-y2': `${motion.y2}px`, '--mix-turn': `${motion.turn}deg`, '--mix-turn2': `${-motion.turn * .8}deg`, animationDelay: `${-i * 97}ms`, animationDuration: `${620 + i % 3 * 130}ms` } as CSSProperties}><span>?</span></button>)}</div><div className="ticket-rim"/><div className="ticket-cup"><span>✿</span><strong>제비통</strong></div><button className="shake-button" onClick={shuffle}>↝ 제비 섞기</button></div>}
-    {method === 'garapon' && <div className="garapon-machine"><div className="garapon-stand"/><div className="garapon-drum"><div className="drum-window">{Array.from({ length: 9 }, (_, i) => <span key={i} className={`garapon-ball cap-${i % 6}`}/>)}</div></div><button className="garapon-handle" onClick={onDraw} aria-label="추첨기 손잡이 돌리기"><i/></button><div className="garapon-outlet">{drawing ? '🟡' : '○'}</div><span className="garapon-hint">손잡이를 돌려요!</span></div>}
+  return <div className={`game-stage game-${method} ${drawing ? 'drawing phase-${phase}' : ''} ${shuffling ? 'shuffling' : ''}`}>
+    {drawing && mechanical && <div className="draw-theater" role="status" aria-live="polite"><span className="draw-theater-light"/><strong>{actionText[method]?.[phase] || '두근두근 뽑는 중이에요'}</strong><div className="draw-theater-meter"><i style={{ width: `${progress * 100}%` }}/></div></div>}
+    {drawing && mechanical && <div className="draw-sparkles" aria-hidden="true">✦ <span>✧</span> ✦ <span>✧</span> ✦</div>}
+    {method === 'gacha' && <><div className="gacha-machine"><div className="gacha-top"><span className="machine-shine"/>{Array.from({ length: 12 }, (_, i) => <button key={i} type="button" disabled={drawing} aria-label="캡슐 뽑기" className={`capsule cap-${i % 6}`} style={{ left: `${12 + (i % 4) * 24}%`, top: `${23 + Math.floor(i / 4) * 22}%`, rotate: `${(i * 37) % 70 - 35}deg` }} onClick={onDraw}/>)}</div><div className="gacha-body"><span className="machine-brand">LUCKY</span><button className="gacha-knob" disabled={drawing} onClick={onDraw} aria-label="가챠 손잡이 돌리기"><i/></button><span className="gacha-chute">✦</span></div><span className="machine-prize" aria-hidden="true"/></div><button className="gacha-shuffle" disabled={drawing} onClick={shuffle}>↝ 캡슐 섞기</button></>}
+    {method === 'gacha2d' && <div className="pull-machine"><div className="pull-window">{Array.from({ length: 12 }, (_, i) => <span key={i} className={`mini-capsule cap-${i % 6}`} />)}</div><div className="pull-panel"><span>두근두근<br/>GACHA</span><button className={`pull-lever ${pulling ? 'pulled' : ''}`} disabled={drawing} aria-label="손잡이 당겨 뽑기" onPointerDown={event => { if (!drawing && picks.length) { event.currentTarget.setPointerCapture(event.pointerId); setPulling(true) } }} onPointerUp={releaseLever} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onDraw() } }}><i/></button><span className="pull-slot">⌄</span></div><span className="pull-prize" aria-hidden="true"/><div className="pull-hint">손잡이를 아래로 당겨요 ↓</div></div>}
+    {method === 'ticket' && <div className="ticket-tube"><div className="ticket-sticks">{stickMix.map((motion, i) => <button key={i} disabled={drawing} onClick={onDraw} aria-label="제비 한 장 뽑기" style={{ rotate: `${-26 + i * 8}deg`, '--mix-x': `${motion.x}px`, '--mix-x2': `${motion.x2}px`, '--mix-y': `${motion.y}px`, '--mix-y2': `${motion.y2}px`, '--mix-turn': `${motion.turn}deg`, '--mix-turn2': `${-motion.turn * .8}deg`, animationDelay: `${-i * 97}ms`, animationDuration: `${620 + i % 3 * 130}ms` } as CSSProperties}><span>?</span></button>)}</div><div className="ticket-rim"/><div className="ticket-cup"><span>✿</span><strong>제비통</strong></div><button className="shake-button" disabled={drawing} onClick={shuffle}>↝ 제비 섞기</button></div>}
+    {method === 'garapon' && <div className="garapon-machine"><div className="garapon-stand"/><div className="garapon-drum"><div className="drum-window">{Array.from({ length: 9 }, (_, i) => <span key={i} className={`garapon-ball cap-${i % 6}`}/>)}</div></div><button className="garapon-handle" disabled={drawing} onClick={onDraw} aria-label="추첨기 손잡이 돌리기"><i/></button><div className="garapon-outlet">○</div><span className="garapon-prize" aria-hidden="true"/><span className="garapon-hint">손잡이를 돌려요!</span></div>}
     {method === 'ladder' && <Ladder picks={picks} pending={pending} drawing={drawing} mode={ladderMode}/>}
     {method === 'running' && <Suspense fallback={<div className="arcade-loading">달리기 화면 준비 중…</div>}><Arcade3D kind="running" picks={picks} pendingWinners={pendingWinners} plan={teamPlan} teams={teams} teamNames={teamNames} drawCount={drawCount} drawing={drawing}/></Suspense>}
     {method === 'teams' && <Suspense fallback={<div className="arcade-loading">팀 배정 화면 준비 중…</div>}><Arcade3D kind="teams" picks={picks} pendingWinners={pendingWinners} plan={teamPlan} teams={teams} teamNames={teamNames} drawCount={drawCount} drawing={drawing}/></Suspense>}
