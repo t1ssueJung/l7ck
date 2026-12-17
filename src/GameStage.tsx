@@ -35,9 +35,9 @@ const gachaCapsules = [
   { x: 39, y: 16, turn: 53 }, { x: 82, y: 20, turn: -13 },
 ]
 const miniCapsules = [
-  { x: 7, y: 67, turn: 38 }, { x: 37, y: 72, turn: -26 }, { x: 68, y: 67, turn: 66 }, { x: 100, y: 72, turn: -41 }, { x: 128, y: 61, turn: 19 },
-  { x: 18, y: 42, turn: -57 }, { x: 52, y: 47, turn: 33 }, { x: 86, y: 39, turn: -18 }, { x: 120, y: 35, turn: 54 },
-  { x: 27, y: 13, turn: 17 }, { x: 68, y: 12, turn: -51 }, { x: 110, y: 9, turn: 31 },
+  { x: 4, y: 72, turn: 38 }, { x: 31, y: 65, turn: -26 }, { x: 57, y: 75, turn: 66 }, { x: 82, y: 61, turn: -41 }, { x: 106, y: 75, turn: 19 }, { x: 130, y: 65, turn: -32 },
+  { x: 14, y: 47, turn: -57 }, { x: 43, y: 52, turn: 33 }, { x: 72, y: 36, turn: -18 }, { x: 98, y: 46, turn: 54 }, { x: 120, y: 38, turn: -45 },
+  { x: 58, y: 15, turn: 31 },
 ]
 const stickMix = [
   { x: -19, x2: 13, y: -15, y2: 8, turn: -13 },
