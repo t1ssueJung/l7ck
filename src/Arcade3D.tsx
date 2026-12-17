@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
 import type { Pick, TeamPlan, TeamResult } from './App'
+import { RUNNING_MS, TEAM_READY_MS, TEAM_STEP_MS } from './timing'
 
 type Props = {
   kind: 'running' | 'teams'
@@ -147,7 +148,7 @@ export default function Arcade3D({ kind, picks, pendingWinners, plan, teams, tea
       camera.position.set(0, 6, 14)
       camera.lookAt(0, 1.4, -9)
       update = time => {
-        const t = drawing ? Math.max(0, Math.min(1, (time - 1800) / 4400)) : 0
+        const t = drawing ? Math.max(0, Math.min(1, (time - 1050) / (RUNNING_MS - 1250))) : 0
         people.forEach(person => {
           const rank = pendingWinners.findIndex(pick => pick.key === person.pick.key)
           const wiggle = Math.sin(t * 20 + person.i * 1.8) * .15
@@ -206,8 +207,8 @@ export default function Arcade3D({ kind, picks, pendingWinners, plan, teams, tea
       scene.add(claw)
       const assigned = plan?.groups || []
       update = time => {
-        const index = drawing && plan && time >= 1000 ? Math.min(entries.length, Math.floor((time - 1000) / 580)) : -1
-        const phase = drawing && plan && time >= 1000 ? ((time - 1000) % 580) / 580 : 0
+        const index = drawing && plan && time >= TEAM_READY_MS ? Math.min(entries.length, Math.floor((time - TEAM_READY_MS) / TEAM_STEP_MS)) : -1
+        const phase = drawing && plan && time >= TEAM_READY_MS ? ((time - TEAM_READY_MS) % TEAM_STEP_MS) / TEAM_STEP_MS : 0
         people.forEach((person, i) => {
           const start = person.start
           const target = destinations[assigned[i] % Math.max(1, destinations.length)] || start
@@ -247,13 +248,13 @@ export default function Arcade3D({ kind, picks, pendingWinners, plan, teams, tea
     const animate = (now: number) => {
       const time = now - origin
       if (countdownRef.current) {
-        const countdownMs = kind === 'running' ? 1800 : 1000
+        const countdownMs = kind === 'running' ? 1050 : TEAM_READY_MS
         countdownRef.current.style.display = drawing && time < countdownMs ? 'grid' : 'none'
-        countdownRef.current.textContent = kind === 'running' ? String(3 - Math.floor(time / 600)) : time < 500 ? '2' : '1'
+        countdownRef.current.textContent = kind === 'running' ? String(3 - Math.floor(time / 350)) : time < TEAM_READY_MS / 2 ? '2' : '1'
       }
       update(time)
       if (kind === 'teams' && plan) {
-        const completed = drawing ? Math.max(0, Math.min(plan.entries.length, Math.floor((time - 1000) / 580))) : plan.entries.length
+        const completed = drawing ? Math.max(0, Math.min(plan.entries.length, Math.floor((time - TEAM_READY_MS) / TEAM_STEP_MS))) : plan.entries.length
         if (progressRef.current) progressRef.current.textContent = `${completed} / ${plan.entries.length}명 추첨`
         teamCountRefs.current.forEach((element, i) => { if (element) element.textContent = `${plan.groups.slice(0, completed).filter(group => group === i).length} / ${plan.groups.filter(group => group === i).length}명` })
       }

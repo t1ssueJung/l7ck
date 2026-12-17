@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, Check, ChevronDown, CircleHelp, ClipboardList, C
 import * as XLSX from 'xlsx'
 import GameStage from './GameStage'
 import { playFinishSound, playShuffleSound, playStartSound } from './sounds'
+import { drawDuration } from './timing'
 
 type Student = { id: string; number: string; name: string; gender: string; group: number }
 export type Method = 'gacha' | 'gacha2d' | 'ticket' | 'ladder' | 'garapon' | 'running' | 'teams' | 'claw' | 'race'
@@ -171,7 +172,7 @@ function App() {
   const startDraw = () => {
     if (isDrawing || !picks.length) return
     setResultOpen(false)
-    if (soundEnabled) playStartSound(method)
+    if (soundEnabled) playStartSound(method, drawCount)
     if (method === 'teams' && target !== 'group') {
       const shuffled = [...picks]
       for (let i = shuffled.length - 1; i > 0; i--) { const j = randomIndex(i + 1); [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]] }
@@ -205,7 +206,7 @@ function App() {
         setIsDrawing(false)
         if (soundEnabled) playFinishSound(method)
         setResultOpen(true)
-      }, Math.max(3800, 1000 + shuffled.length * 580 + 550))
+      }, drawDuration(method, shuffled.length))
       return
     }
     const isOrder = method === 'ladder' && ladderMode === 'order'
@@ -236,7 +237,7 @@ function App() {
         recent: isOrder ? current.recent : { ...current.recent, [scope]: [...(current.recent[scope] || []), ...selected.map(pick => pick.key)].slice(-Math.max(1, Math.floor(picks.length / 3))) },
         history: [{ label: isOrder ? selected.slice(0, 4).map(pick => pick.label).join(' → ') + (selected.length > 4 ? '…' : '') : selected.map(pick => pick.label).join(' · '), detail: isOrder ? `${selected.length}개 순서 정하기` : selected.length > 1 ? `${selected.length}개 선출` : selected[0].detail, method, target, mode: method === 'ladder' ? ladderMode : undefined, at: new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' }) }, ...current.history].slice(0, 30),
       }))
-    }, method === 'running' ? 6500 : method === 'teams' ? Math.max(3400, 1000 + selected.length * 580 + 550) : method === 'ladder' ? 3200 : 3400)
+    }, drawDuration(method, selected.length))
   }
   useEffect(() => {
     if (section !== 'draw') return
