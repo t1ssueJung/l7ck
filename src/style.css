@@ -93,3 +93,14 @@
 .ticket-rim-front{position:absolute;top:138px;left:16px;width:210px;height:20px;z-index:4;border:6px solid #f4d6a3;border-top:0;border-radius:0 0 50% 50%;background:linear-gradient(#d5a06e,#e8ba85);box-shadow:0 4px 5px #a06b4844;pointer-events:none}
 .ticket-cup{top:151px;height:97px;z-index:3;border-top:0}
 @media(prefers-reduced-motion:reduce){.drawing.phase-1 .gacha-top .capsule,.drawing.phase-2 .gacha-top .capsule,.shuffling .gacha-top .capsule,.drawing.phase-1 .pull-window .mini-capsule,.drawing.phase-2 .pull-window .mini-capsule{animation:none!important}}
+
+/* The drum turns around the loose balls; each ball tumbles on its own path. */
+.drum-window{position:relative;display:block;overflow:hidden}
+.garapon-ball{position:absolute;display:block;box-shadow:inset -5px -5px #0002,0 2px 3px #4c654444}
+.drawing.phase-1 .drum-window{animation:drum-counter .43s linear infinite}
+.drawing.phase-2 .drum-window{animation:drum-counter .6s ease-out forwards}
+.drawing.phase-1 .garapon-ball{animation:ball-tumble var(--roll-speed) ease-in-out infinite!important;animation-delay:var(--roll-delay)!important}
+.drawing.phase-2 .garapon-ball{animation:ball-tumble .65s ease-out 1!important;animation-delay:var(--roll-delay)!important}
+@keyframes drum-counter{to{transform:rotate(-360deg)}}
+@keyframes ball-tumble{0%{transform:translate(0,0) rotate(0)}24%{transform:translate(var(--roll-x),var(--roll-y)) rotate(105deg)}49%{transform:translate(calc(0px - var(--roll-x)),calc(0px - var(--roll-y))) rotate(230deg)}76%{transform:translate(var(--roll-y),calc(0px - var(--roll-x))) rotate(315deg)}100%{transform:translate(0,0) rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.drawing.phase-1 .drum-window,.drawing.phase-2 .drum-window,.drawing.phase-1 .garapon-ball,.drawing.phase-2 .garapon-ball{animation:none!important}}
