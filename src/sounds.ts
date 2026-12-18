@@ -58,6 +58,10 @@ export function playStartSound(method: Method, count = 1) {
   } else if (method === 'ladder') {
     for (let i = 0; i < 10; i++) clack(ctx, at + .17 + i * .2, 670 - i * 19, .022)
     clack(ctx, at + 2.28, 850, .04)
+  } else if (method === 'slot') {
+    clack(ctx, at, 310, .045)
+    for (let i = 0; i < 13; i++) clack(ctx, at + .14 + i * .12, 580 + (i % 3) * 65, .023)
+    clack(ctx, at + 1.69, 890, .05)
   } else if (method === 'garapon') {
     for (let i = 0; i < 13; i++) clack(ctx, at + .08 + i * .11, 470 + (i % 4) * 80, .028)
     clack(ctx, at + 1.63, 730, .05)

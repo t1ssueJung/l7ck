@@ -27,6 +27,7 @@ const actionText: Record<string, [string, string, string]> = {
   ticket: ['제비를 준비해요', '제비들이 서로 섞여요', '한 장을 쏙 뽑아요!'],
   garapon: ['추첨기를 돌려요', '공들이 통 안에서 굴러요', '당첨 공이 나와요!'],
   ladder: ['출발점을 확인해요', '선을 따라 내려가요', '도착점에 닿았어요!'],
+  slot: ['손잡이를 당겨요', '이름 줄이 빠르게 돌아요', '슬롯이 멈춰요!'],
 }
 const gachaCapsules = [
   { x: 8, y: 103, turn: -28 }, { x: 37, y: 98, turn: 43 }, { x: 72, y: 106, turn: -53 }, { x: 104, y: 97, turn: 19 },
@@ -60,40 +61,58 @@ const stickMix = [
   { x: -13, x2: 17, y: -17, y2: 10, turn: -11 },
 ]
 const randomIndex = (length: number) => { const bytes = new Uint32Array(1); crypto.getRandomValues(bytes); return bytes[0] % length }
-const chooseDisplay = (picks: Pick[], pending: Pick | null, count: number) => {
-  const shown = picks.slice(0, count)
-  if (pending && !shown.some(p => p.key === pending.key)) shown[shown.length - 1] = pending
-  return shown
-}
-function Ladder({ picks, pending, drawing, mode }: { picks: Pick[]; pending: Pick | null; drawing: boolean; mode: LadderMode }) {
-  const signature = `${picks.map(x => x.key).join('|')}:${pending?.key || ''}`
+const ladderColors = ['#6977e8', '#e9776c', '#e9aa45', '#65ad83', '#9c75d1', '#4f9dc4', '#d987ad', '#7b9e53']
+function Ladder({ picks, selected, drawing, mode }: { picks: Pick[]; selected: Pick[]; drawing: boolean; mode: LadderMode }) {
+  const signature = `${picks.map(x => x.key).join('|')}:${selected.map(x => x.key).join('|')}:${mode}`
   const board = useMemo(() => {
-    const shown = chooseDisplay(picks, pending, 6)
+    const shown = [...selected.slice(0, 8)]
+    const others = picks.filter(pick => !shown.some(item => item.key === pick.key))
+    while (shown.length < Math.min(6, picks.length) && others.length) shown.push(others.splice(randomIndex(others.length), 1)[0])
+    for (let i = shown.length - 1; i > 0; i--) { const j = randomIndex(i + 1); [shown[i], shown[j]] = [shown[j], shown[i]] }
     const n = shown.length
     const rungs: { lane: number; y: number }[] = []
-    if (n > 1) for (let row = 0; row < 8; row++) {
-      const lane = randomIndex(n - 1)
-      rungs.push({ lane, y: 56 + row * 16 })
+    if (n > 1) for (let row = 0; row < 9; row++) {
+      const lanes = Array.from({ length: n - 1 }, (_, i) => i)
+      for (let i = lanes.length - 1; i > 0; i--) { const j = randomIndex(i + 1); [lanes[i], lanes[j]] = [lanes[j], lanes[i]] }
+      const used = new Set<number>()
+      for (const lane of lanes) if (!used.has(lane) && !used.has(lane - 1) && !used.has(lane + 1) && randomIndex(3) !== 0) {
+        rungs.push({ lane, y: 66 + row * 22 }); used.add(lane)
+      }
     }
-    const start = Math.max(0, shown.findIndex(x => x.key === pending?.key))
-    let lane = start
-    const points: string[] = []
-    const x = (index: number) => n === 1 ? 300 : 50 + index * (500 / (n - 1))
-    points.push(`${x(lane)},39`)
-    for (const rung of rungs) {
-      points.push(`${x(lane)},${rung.y}`)
-      if (rung.lane === lane) lane++
-      else if (rung.lane === lane - 1) lane--
-      points.push(`${x(lane)},${rung.y}`)
-    }
-    points.push(`${x(lane)},199`)
-    return { shown, rungs, points: points.join(' '), finish: lane, x }
+    const x = (index: number) => n === 1 ? 300 : 45 + index * (510 / (n - 1))
+    const paths = shown.map((pick, start) => {
+      let lane = start
+      const points = [`${x(lane)},50`]
+      for (const rung of rungs) {
+        points.push(`${x(lane)},${rung.y}`)
+        if (rung.lane === lane) lane++
+        else if (rung.lane === lane - 1) lane--
+        points.push(`${x(lane)},${rung.y}`)
+      }
+      points.push(`${x(lane)},278`)
+      return { pick, start, finish: lane, points: points.join(' ') }
+    })
+    return { shown, rungs, paths, x }
   }, [signature])
-  return <div className="ladder-board"><svg viewBox="0 0 600 240" role="img" aria-label="참가자와 당첨 도착지가 있는 사다리">
-    {board.shown.map((pick, i) => <g key={pick.key}><text x={board.x(i)} y="22" textAnchor="middle" className="ladder-label">{pick.label.length > 6 ? pick.label.slice(0, 6) + '…' : pick.label}</text><line x1={board.x(i)} y1="37" x2={board.x(i)} y2="199" className="ladder-rail"/><text x={board.x(i)} y="222" textAnchor="middle" className={pending && board.finish === i ? 'ladder-goal active' : 'ladder-goal'}>{pending && board.finish === i ? mode === 'penalty' ? '★ 벌칙' : mode === 'order' ? '★ 1번' : '★ 당첨' : '✿'}</text></g>)}
+  return <div className="ladder-board"><svg viewBox="0 0 600 325" role="img" aria-label="각 후보가 색깔 선을 따라 도착하는 사다리">
+    {board.shown.map((pick, i) => <g key={pick.key}><circle cx={board.x(i)} cy="28" r="20" className="ladder-badge" fill={ladderColors[i % ladderColors.length]}/><text x={board.x(i)} y="33" textAnchor="middle" className="ladder-label">{pick.label.length > 5 ? pick.label.slice(0, 5) + '…' : pick.label}</text><line x1={board.x(i)} y1="50" x2={board.x(i)} y2="278" className="ladder-rail"/></g>)}
     {board.rungs.map((rung, i) => <line key={i} x1={board.x(rung.lane)} x2={board.x(rung.lane + 1)} y1={rung.y} y2={rung.y} className="ladder-rung"/>)}
-    {pending && <polyline points={board.points} className={`ladder-path ${drawing ? 'tracing' : ''}`}/>}
-  </svg></div>
+    {(drawing || selected.length > 0) && board.paths.map(path => <polyline key={path.pick.key} points={path.points} pathLength="1" className={`ladder-route ${drawing ? 'tracing' : ''}`} style={{ stroke: ladderColors[path.start % ladderColors.length] }} />)}
+    {board.shown.map((_, i) => { const arrived = board.paths.find(path => path.finish === i); const rank = arrived ? selected.findIndex(pick => pick.key === arrived.pick.key) : -1; return <g key={i}><circle cx={board.x(i)} cy="279" r="7" fill={arrived && selected.length ? ladderColors[arrived.start % ladderColors.length] : '#cbd1df'}/><text x={board.x(i)} y="310" textAnchor="middle" className={`ladder-goal ${rank >= 0 ? 'active' : ''}`}>{selected.length ? rank >= 0 ? mode === 'order' ? `${rank + 1}등` : mode === 'penalty' ? '벌칙' : '당첨' : '·' : '?'}</text></g> })}
+  </svg><p className="ladder-caption">{selected.length ? `${board.shown.length}개 후보의 경로를 따라가 보세요${selected.length > 8 ? ` · 전체 ${selected.length}개 결과는 결과 화면에서 확인` : ''}` : '선을 따라 어디에 도착할까요?'}</p></div>
+}
+function Slot({ picks, selected, drawing, elapsed, onDraw }: { picks: Pick[]; selected: Pick[]; drawing: boolean; elapsed: number; onDraw: () => void }) {
+  const reels = Math.max(1, Math.min(4, selected.length || 1))
+  const duration = drawDuration('slot', selected.length || 1)
+  return <div className="slot-machine"><div className="slot-sign">✦ LUCKY SLOT ✦</div><div className={`slot-reels ${reels > 1 ? 'multiple' : ''}`}>
+    {Array.from({ length: reels }, (_, reel) => {
+      const step = Math.floor(elapsed / (elapsed < duration * .7 ? 85 : 180))
+      const centered = drawing ? elapsed > duration - 300 ? selected[reel]?.label : picks.length ? picks[(step + reel * 3) % picks.length].label : '✨' : selected[reel]?.label || '✨'
+      const before = drawing && elapsed < duration - 300 && picks.length ? picks[(step + reel * 3 + picks.length - 1) % picks.length].label : '✦'
+      const after = drawing && elapsed < duration - 300 && picks.length ? picks[(step + reel * 3 + 1) % picks.length].label : '✦'
+      return <div className="slot-reel" key={reel}><span className="slot-neighbor">{before}</span><strong key={`${reel}-${centered}`} className={drawing && elapsed < duration - 300 ? 'slot-spinning' : ''}>{centered}</strong><span className="slot-neighbor">{after}</span></div>
+    })}
+  </div><div className="slot-base"><span>행운의 주인공을 찾아요</span><button onClick={onDraw} disabled={drawing || !picks.length} aria-label="슬롯 손잡이 당기기"><i/></button></div>{selected.length > 4 && <div className="slot-extra">외 {selected.length - 4}개도 함께 뽑는 중</div>}</div>
 }
 export default function GameStage({ method, picks, drawing, winners, pending, pendingWinners, teams, teamPlan, teamNames, drawCount, ladderMode, needSetup, onDraw, onShuffle, onSetup, setupLabel }: Props) {
   const [shuffling, setShuffling] = useState(false)
@@ -117,7 +136,8 @@ export default function GameStage({ method, picks, drawing, winners, pending, pe
     {method === 'gacha2d' && <div className="pull-machine"><div className="pull-window">{miniCapsules.map((position, i) => <span key={i} className={`mini-capsule cap-${i % 6}`} style={{ left: position.x, top: position.y, rotate: `${position.turn}deg`, '--rattle-x': `${i % 2 ? -16 : 18}px`, '--rattle-y': `${(i % 3 - 1) * 12 + 5}px`, animationDelay: `${-i * 59}ms` } as CSSProperties} />)}</div><div className="pull-panel"><span>두근두근<br/>GACHA</span><button className={`pull-lever ${pulling ? 'pulled' : ''}`} disabled={drawing} aria-label="손잡이 당겨 뽑기" onPointerDown={event => { if (!drawing && picks.length) { event.currentTarget.setPointerCapture(event.pointerId); setPulling(true) } }} onPointerUp={releaseLever} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onDraw() } }}><i/></button><span className="pull-slot">⌄</span></div><span className="pull-prize" aria-hidden="true"/><div className="pull-hint">손잡이를 아래로 당겨요 ↓</div></div>}
     {method === 'ticket' && <div className="ticket-tube"><div className="ticket-cup-back"/><div className="ticket-rim"/><div className="ticket-sticks">{stickMix.map((motion, i) => <button key={i} disabled={drawing} onClick={onDraw} aria-label="제비 한 장 뽑기" style={{ rotate: `${-26 + i * 8}deg`, '--mix-x': `${motion.x}px`, '--mix-x2': `${motion.x2}px`, '--mix-y': `${motion.y}px`, '--mix-y2': `${motion.y2}px`, '--mix-turn': `${motion.turn}deg`, '--mix-turn2': `${-motion.turn * .8}deg`, animationDelay: `${-i * 97}ms`, animationDuration: `${620 + i % 3 * 130}ms` } as CSSProperties}><span>?</span></button>)}</div><div className="ticket-rim-front"/><div className="ticket-cup"><span>✿</span><strong>제비통</strong></div><span className="ticket-pulled" aria-hidden="true">?</span><button className="shake-button" disabled={drawing} onClick={shuffle}>↝ 제비 섞기</button></div>}
     {method === 'garapon' && <div className="garapon-machine"><div className="garapon-stand"/><div className="garapon-drum"><div className="drum-window">{drumBalls.map((ball, i) => <span key={i} className={`garapon-ball cap-${i % 6}`} style={{ left: ball.x, top: ball.y, '--roll-x': `${ball.dx}px`, '--roll-y': `${ball.dy}px`, '--roll-speed': `${ball.speed}ms`, '--roll-delay': `${-i * 73}ms` } as CSSProperties}/>)}</div></div><button className="garapon-handle" disabled={drawing} onClick={onDraw} aria-label="추첨기 손잡이 돌리기"><i/></button><div className="garapon-outlet">○</div><span className="garapon-prize" aria-hidden="true"/><span className="garapon-hint">손잡이를 돌려요!</span></div>}
-    {method === 'ladder' && <Ladder picks={picks} pending={pending} drawing={drawing} mode={ladderMode}/>}
+    {method === 'slot' && <Slot picks={picks} selected={drawing ? pendingWinners : winners} drawing={drawing} elapsed={elapsed} onDraw={onDraw}/>}
+    {method === 'ladder' && <Ladder picks={picks} selected={drawing ? pendingWinners : winners} drawing={drawing} mode={ladderMode}/>}
     {method === 'running' && <Suspense fallback={<div className="arcade-loading">달리기 화면 준비 중…</div>}><Arcade3D kind="running" picks={picks} pendingWinners={pendingWinners} plan={teamPlan} teams={teams} teamNames={teamNames} drawCount={drawCount} drawing={drawing}/></Suspense>}
     {method === 'teams' && <Suspense fallback={<div className="arcade-loading">팀 배정 화면 준비 중…</div>}><Arcade3D kind="teams" picks={picks} pendingWinners={pendingWinners} plan={teamPlan} teams={teams} teamNames={teamNames} drawCount={drawCount} drawing={drawing}/></Suspense>}
     {picks.length === 0 && <div className="empty-overlay"><div>📋</div><strong>뽑을 항목이 아직 없어요</strong><p>{needSetup}</p><button onClick={onSetup}>{setupLabel} →</button></div>}

@@ -6,7 +6,7 @@ import { playFinishSound, playShuffleSound, playStartSound } from './sounds'
 import { drawDuration } from './timing'
 
 type Student = { id: string; number: string; name: string; gender: string; group: number }
-export type Method = 'gacha' | 'gacha2d' | 'ticket' | 'ladder' | 'garapon' | 'running' | 'teams' | 'claw' | 'race'
+export type Method = 'gacha' | 'gacha2d' | 'ticket' | 'ladder' | 'garapon' | 'running' | 'teams' | 'slot' | 'claw' | 'race'
 type Target = 'group' | 'inputNumber' | 'custom' | 'all' | 'girls' | 'boys' | 'name' | 'number'
 export type Pick = { id: string; label: string; detail?: string; key: string }
 export type TeamResult = { name: string; members: string[] }
@@ -27,8 +27,9 @@ const METHOD: Record<Method, { name: string; sub: string; icon: string; color: s
   race: { name: '카레이싱', sub: '결승선을 먼저 통과해요!', icon: '🏎️', color: 'blue' },
   ticket: { name: '제비뽑기 통', sub: '제비를 섞고 쏙 뽑아요', icon: '🎟️', color: 'yellow' },
   ladder: { name: '사다리타기', sub: '선을 따라 당첨을 찾아요', icon: '🪜', color: 'purple' },
+  slot: { name: '슬롯', sub: '이름 줄이 돌다 멈춰요', icon: '🎰', color: 'blue' },
 }
-const METHOD_ORDER: Method[] = ['gacha', 'gacha2d', 'ticket', 'ladder', 'garapon', 'running', 'teams']
+const METHOD_ORDER: Method[] = ['gacha', 'gacha2d', 'slot', 'ticket', 'ladder', 'garapon', 'running', 'teams']
 const TARGET: Record<Target, string> = { group: '모둠 선출', inputNumber: '번호 입력 선출', custom: '직접 입력 선출', all: '남·여 전체 랜덤 선출', girls: '여학생만 선출', boys: '남학생만 선출', name: '이름', number: '번호' }
 const TARGET_ORDER: Target[] = ['group', 'inputNumber', 'custom', 'all', 'girls', 'boys']
 const TARGET_ICON: Record<Target, string> = { group: '👥', inputNumber: '🔢', custom: '✍️', all: '🧑‍🤝‍🧑', girls: '👧', boys: '👦', name: '👤', number: '🔢' }
